@@ -143,13 +143,25 @@ money-format:
       million: 1000000
       billion: 1000000000
       trillion: 1000000000000
+      quadrillion: 1000000000000000
+      quintillion: 1000000000000000000
+      sextillion: 1000000000000000000000
+      septillion: 1000000000000000000000000
+      octillion: 1000000000000000000000000000
+      nonillion: 1000000000000000000000000000000
+      decillion: 1000000000000000000000000000000000
     suffixes:
       thousand: "k"
       million: "m"
       billion: "b"
       trillion: "t"
-      # Higher tiers (default suffixes): quadrillion "qa", quintillion "qi", sextillion "sx",
-      # septillion "sp", octillion "oc", nonillion "no", decillion "dc". Add them here to override.
+      quadrillion: "qa"
+      quintillion: "qi"
+      sextillion: "sx"
+      septillion: "sp"
+      octillion: "oc"
+      nonillion: "no"
+      decillion: "dc"
     precision: 1
   colors:
     useColors: false           # opt-in: color prices in chat messages (not placeholders)
