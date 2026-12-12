@@ -27,6 +27,13 @@ daily-reward:
 store-on-join:
   enabled: false
 
+# Vault integration
+vault:
+  # When false (default), errors returned to other plugins through Vault (EconomyResponse.errorMessage)
+  # are stable English strings, which is what most plugins expect.
+  # When true, they use the customizable messages from the language files instead.
+  localized-errors: false
+
 # Banking feature toggle: set to `false` to disable built-in bank subsystem
 # (commands, GUIs, Vault bank methods, and bank PAPI placeholders).
 banking:

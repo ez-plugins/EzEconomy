@@ -29,22 +29,13 @@ public class DeleteSubcommand implements Subcommand {
             return true;
         }
         EconomyResponse deleteResponse = plugin.getEconomy().deleteBank(args[0]);
-        if (handleEconomyFailure(sender, deleteResponse)) {
+        if (handleEconomyFailure(sender, deleteResponse, args[0])) {
             return true;
         }
         com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "bank_deleted", Map.of("name", args[0]));
         return true;
     }
-    private boolean handleEconomyFailure(CommandSender sender, EconomyResponse response) {
-        if (response == null || response.type == EconomyResponse.ResponseType.FAILURE
-            || response.type == EconomyResponse.ResponseType.NOT_IMPLEMENTED) {
-            String message = response == null ? null : response.errorMessage;
-            if (message == null || message.isBlank()) {
-                message = com.skyblockexp.ezeconomy.util.MessageUtils.format(plugin, "bank_operation_failed");
-            }
-            sender.sendMessage(com.skyblockexp.ezeconomy.util.MessageUtils.color(plugin, message));
-            return true;
-        }
-        return false;
+    private boolean handleEconomyFailure(CommandSender sender, EconomyResponse response, String bankName) {
+        return BankResponseMessages.handleFailure(sender, plugin, response, bankName);
     }
 }

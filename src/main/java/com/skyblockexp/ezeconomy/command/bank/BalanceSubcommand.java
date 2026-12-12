@@ -30,23 +30,14 @@ public class BalanceSubcommand implements Subcommand {
         }
         String currency = args.length >= 2 ? args[1] : "dollar";
         EconomyResponse balanceResponse = plugin.getEconomy().bankBalance(args[0], currency);
-        if (handleEconomyFailure(sender, balanceResponse)) {
+        if (handleEconomyFailure(sender, balanceResponse, args[0])) {
             return true;
         }
         double bal = balanceResponse.balance;
         com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "bank_balance", Map.of("name", args[0], "balance", plugin.getCurrencyFormatter().formatShort(bal, null), "currency", currency));
         return true;
     }
-    private boolean handleEconomyFailure(CommandSender sender, EconomyResponse response) {
-        if (response == null || response.type == EconomyResponse.ResponseType.FAILURE
-            || response.type == EconomyResponse.ResponseType.NOT_IMPLEMENTED) {
-            String message = response == null ? null : response.errorMessage;
-            if (message == null || message.isBlank()) {
-                message = com.skyblockexp.ezeconomy.util.MessageUtils.format(plugin, "bank_operation_failed");
-            }
-            sender.sendMessage(com.skyblockexp.ezeconomy.util.MessageUtils.color(plugin, message));
-            return true;
-        }
-        return false;
+    private boolean handleEconomyFailure(CommandSender sender, EconomyResponse response, String bankName) {
+        return BankResponseMessages.handleFailure(sender, plugin, response, bankName);
     }
 }

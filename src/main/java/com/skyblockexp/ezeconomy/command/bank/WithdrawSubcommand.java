@@ -81,15 +81,6 @@ public class WithdrawSubcommand implements Subcommand {
         return true;
     }
     private boolean handleEconomyFailure(CommandSender sender, EconomyResponse response, String bankName) {
-        if (response == null || response.type == EconomyResponse.ResponseType.FAILURE
-            || response.type == EconomyResponse.ResponseType.NOT_IMPLEMENTED) {
-            String message = response == null ? null : response.errorMessage;
-            String fallback = (message == null || message.isBlank())
-                    ? com.skyblockexp.ezeconomy.util.MessageUtils.format(plugin, "bank_operation_failed")
-                    : message;
-            sender.sendMessage(com.skyblockexp.ezeconomy.util.MessageUtils.color(plugin, fallback));
-            return true;
-        }
-        return false;
+        return BankResponseMessages.handleFailure(sender, plugin, response, bankName);
     }
 }
