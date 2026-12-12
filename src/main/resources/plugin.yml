@@ -8,6 +8,8 @@ folia-supported: true
 description: Vault-compatible economy provider with YML and MySQL support
 depend: [Vault]
 softdepend: [PlaceholderAPI]
+# Ensure the economy provider is registered before plugins that look it up on enable (issue #192)
+loadbefore: [SweetPlayerMarket, SweetMail, PlayerTitle]
 
 commands:
   balance:
