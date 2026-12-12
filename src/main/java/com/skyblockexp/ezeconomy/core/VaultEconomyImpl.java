@@ -23,8 +23,32 @@ import com.skyblockexp.ezeconomy.util.MessageUtils;
  * Vault Economy implementation for EzEconomy.
  */
 public class VaultEconomyImpl implements Economy {
-    private static final String BANK_DOES_NOT_EXIST = "Bank does not exist";
-    private static final String INSUFFICIENT_FUNDS = "Insufficient funds";
+    /** Stable, English Vault-facing error messages. Localization happens in the command layer. */
+    public static final String BANK_DOES_NOT_EXIST = "Bank does not exist";
+    public static final String INSUFFICIENT_FUNDS = "Insufficient funds";
+    private static final Map<String, String> MESSAGE_KEYS = Map.ofEntries(
+            Map.entry("Storage unavailable", "storage_unavailable"),
+            Map.entry(INSUFFICIENT_FUNDS, "not_enough_money"),
+            Map.entry("Deposit failed", "vault_deposit_failed"),
+            Map.entry("Bank already exists", "vault_bank_already_exists"),
+            Map.entry("Unable to create bank", "vault_bank_create_failed"),
+            Map.entry(BANK_DOES_NOT_EXIST, "bank_not_found"),
+            Map.entry("Unable to delete bank", "vault_bank_delete_failed"),
+            Map.entry("Not a bank owner", "vault_not_bank_owner"),
+            Map.entry("Not a bank member", "vault_not_bank_member"),
+            Map.entry("Bank support not implemented", "vault_bank_support_not_implemented"));
+
+    /**
+     * Returns the customizable message key for one of the stable English Vault errors,
+     * or {@code null} if the text is not a known error.
+     */
+    public static String messageKeyFor(String englishError) {
+        if (englishError == null) return null;
+        for (Map.Entry<String, String> entry : MESSAGE_KEYS.entrySet()) {
+            if (englishError.startsWith(entry.getKey())) return entry.getValue();
+        }
+        return null;
+    }
     private final EzEconomyPlugin plugin;
     private final EzEconomyAPI api;
     private final boolean fastVaultMutationsEnabled;
@@ -107,12 +131,12 @@ public class VaultEconomyImpl implements Economy {
 
     @Override
     public String currencyNamePlural() {
-        return message("vault_currency_plural");
+        return localized("vault_currency_plural", "Dollars", null);
     }
 
     @Override
     public String currencyNameSingular() {
-        return message("vault_currency_singular");
+        return localized("vault_currency_singular", "Dollar", null);
     }
 
     @Override
@@ -181,7 +205,7 @@ public class VaultEconomyImpl implements Economy {
     public EconomyResponse withdrawPlayer(OfflinePlayer player, double amount, String currency) {
         StorageProvider storage = getStorageProvider();
         if (storage == null) {
-            return failure("vault_storage_unavailable");
+            return failure("Storage unavailable");
         }
         UUID uuid = player.getUniqueId();
         if (canUseFastVaultMutations(storage)) {
@@ -190,14 +214,14 @@ public class VaultEconomyImpl implements Economy {
             double balance = result.getBalance();
             return success
                     ? new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null)
-                    : failure("vault_insufficient_funds", balance);
+                    : failure(INSUFFICIENT_FUNDS, balance);
         }
         EconomyMutationResult result = storage.withdrawAndGetBalance(uuid, currency, amount);
         boolean success = result.isSuccess();
         double balance = result.getBalance();
         return success
                 ? new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null)
-                : failure("vault_insufficient_funds", balance);
+                : failure(INSUFFICIENT_FUNDS, balance);
     }
 
     @Override
@@ -214,21 +238,21 @@ public class VaultEconomyImpl implements Economy {
     public EconomyResponse depositPlayer(OfflinePlayer player, double amount, String currency) {
         StorageProvider storage = getStorageProvider();
         if (storage == null) {
-            return failure("vault_storage_unavailable");
+            return failure("Storage unavailable");
         }
         if (canUseFastVaultMutations(storage)) {
             EconomyMutationResult result = mutateFastPlayerBalance(storage, player.getUniqueId(), currency, amount, false);
             double balance = result.getBalance();
             return result.isSuccess()
                     ? new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null)
-                    : failure("vault_deposit_failed", balance);
+                    : failure("Deposit failed", balance);
         }
         EconomyMutationResult result = storage.depositAndGetBalance(player.getUniqueId(), currency, amount);
         boolean success = result.isSuccess();
         double balance = result.getBalance();
         return success
                 ? new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null)
-                : failure("vault_deposit_failed", balance);
+                : failure("Deposit failed", balance);
     }
 
     // --- Bank methods ---
@@ -247,12 +271,11 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         if (storage.bankExists(name)) {
-            return failure("vault_bank_already_exists", storage.getBankBalance(name),
-                    java.util.Map.of("name", name));
+            return failure("Bank already exists", storage.getBankBalance(name), name);
         }
         boolean created = storage.createBank(name, player.getUniqueId());
         if (!created) {
-            return failure("vault_bank_create_failed");
+            return failure("Unable to create bank");
         }
         return new EconomyResponse(0, 0, EconomyResponse.ResponseType.SUCCESS, null);
     }
@@ -266,11 +289,11 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         if (!storage.bankExists(name)) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         boolean deleted = storage.deleteBank(name);
         if (!deleted) {
-            return failure("vault_bank_delete_failed");
+            return failure("Unable to delete bank");
         }
         return new EconomyResponse(0, 0, EconomyResponse.ResponseType.SUCCESS, null);
     }
@@ -284,7 +307,7 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         if (!storage.bankExists(name)) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         double balance = storage.getBankBalance(name, plugin.getDefaultCurrency());
         return new EconomyResponse(balance, balance, EconomyResponse.ResponseType.SUCCESS, null);
@@ -299,12 +322,12 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         if (!storage.bankExists(name)) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         String currency = plugin.getDefaultCurrency();
         double balance = storage.getBankBalance(name, currency);
         if (balance < amount) {
-            return failure("vault_insufficient_funds", balance);
+            return failure(INSUFFICIENT_FUNDS, balance);
         }
         return new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
@@ -322,10 +345,10 @@ public class VaultEconomyImpl implements Economy {
         boolean success = result.isSuccess();
         double balance = result.getBalance();
         if (!success && "Bank does not exist".equalsIgnoreCase(result.getFailureReason())) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         if (!success) {
-            return failure("vault_insufficient_funds", balance);
+            return failure(INSUFFICIENT_FUNDS, balance);
         }
         return new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
@@ -341,7 +364,7 @@ public class VaultEconomyImpl implements Economy {
         String currency = plugin.getDefaultCurrency();
         EconomyMutationResult result = storage.depositBankAndGetBalance(name, currency, amount);
         if (!result.isSuccess() && "Bank does not exist".equalsIgnoreCase(result.getFailureReason())) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         double balance = result.getBalance();
         return new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null);
@@ -362,11 +385,11 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         if (!storage.bankExists(name)) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         double balance = storage.getBankBalance(name, plugin.getDefaultCurrency());
         if (!storage.isBankOwner(name, player.getUniqueId())) {
-            return failure("vault_not_bank_owner", balance);
+            return failure("Not a bank owner", balance);
         }
         return new EconomyResponse(0, balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
@@ -386,11 +409,11 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         if (!storage.bankExists(name)) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         double balance = storage.getBankBalance(name, plugin.getDefaultCurrency());
         if (!storage.isBankMember(name, player.getUniqueId())) {
-            return failure("vault_not_bank_member", balance);
+            return failure("Not a bank member", balance);
         }
         return new EconomyResponse(0, balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
@@ -406,24 +429,38 @@ public class VaultEconomyImpl implements Economy {
 
     private EconomyResponse notSupported() {
         return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-                message("vault_bank_support_not_implemented"));
+                errorText("Bank support not implemented", null));
     }
 
-    private EconomyResponse failure(String key) {
-        return failure(key, 0);
+    private EconomyResponse failure(String message) {
+        return failure(message, 0, null);
     }
 
-    private EconomyResponse failure(String key, double balance) {
-        return new EconomyResponse(0, balance, EconomyResponse.ResponseType.FAILURE, message(key));
+    private EconomyResponse failure(String message, double balance) {
+        return failure(message, balance, null);
     }
 
-    private EconomyResponse failure(String key, double balance, Map<String, String> placeholders) {
-        return new EconomyResponse(0, balance, EconomyResponse.ResponseType.FAILURE,
-                MessageUtils.format(plugin, key, placeholders));
+    private EconomyResponse failure(String message, double balance, String bankName) {
+        return new EconomyResponse(0, balance, EconomyResponse.ResponseType.FAILURE, errorText(message, bankName));
     }
 
-    private String message(String key) {
-        return MessageUtils.format(plugin, key);
+    /**
+     * Vault error text: stable English by default so other plugins can rely on it. When
+     * {@code vault.localized-errors} is true, the customizable message from the language files is used.
+     */
+    private String errorText(String english, String bankName) {
+        FileConfiguration config = plugin.getConfig();
+        if (config == null || !config.getBoolean("vault.localized-errors", false)) {
+            return english;
+        }
+        String key = messageKeyFor(english);
+        if (key == null) return english;
+        return localized(key, english, bankName == null ? null : Map.of("name", bankName));
+    }
+
+    private String localized(String key, String fallback, Map<String, String> placeholders) {
+        if (plugin.getMessageProvider() == null) return fallback;
+        return placeholders == null ? MessageUtils.format(plugin, key) : MessageUtils.format(plugin, key, placeholders);
     }
 
     private StorageProvider getStorageProvider() {
@@ -589,7 +626,7 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         if (!storage.bankExists(name)) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         double balance = storage.getBankBalance(name, currency);
         return new EconomyResponse(balance, balance, EconomyResponse.ResponseType.SUCCESS, null);
@@ -602,7 +639,7 @@ public class VaultEconomyImpl implements Economy {
         }
         EconomyMutationResult result = storage.depositBankAndGetBalance(name, currency, amount);
         if (!result.isSuccess() && "Bank does not exist".equalsIgnoreCase(result.getFailureReason())) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         double balance = result.getBalance();
         return new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null);
@@ -617,10 +654,10 @@ public class VaultEconomyImpl implements Economy {
         boolean success = result.isSuccess();
         double balance = result.getBalance();
         if (!success && "Bank does not exist".equalsIgnoreCase(result.getFailureReason())) {
-            return failure("vault_bank_not_found", 0, java.util.Map.of("name", name));
+            return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         return success
                 ? new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null)
-                : failure("vault_insufficient_funds", balance);
+                : failure(INSUFFICIENT_FUNDS, balance);
     }
 }

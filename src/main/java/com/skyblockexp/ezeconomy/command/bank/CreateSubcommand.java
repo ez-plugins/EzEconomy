@@ -36,23 +36,14 @@ public class CreateSubcommand implements Subcommand {
         String name = args[0];
         OfflinePlayer owner = (OfflinePlayer) sender;
         EconomyResponse createResponse = plugin.getEconomy().createBank(name, owner);
-        if (handleEconomyFailure(sender, createResponse)) {
+        if (handleEconomyFailure(sender, createResponse, name)) {
             return true;
         }
         MessageUtils.send(sender, plugin, "bank_created", Map.of("name", name, "owner", owner.getName()));
         return true;
     }
 
-    private boolean handleEconomyFailure(CommandSender sender, EconomyResponse response) {
-        if (response == null || response.type == EconomyResponse.ResponseType.FAILURE
-            || response.type == EconomyResponse.ResponseType.NOT_IMPLEMENTED) {
-            String message = response == null ? null : response.errorMessage;
-            if (message == null || message.isBlank()) {
-                message = MessageUtils.format(plugin, "bank_operation_failed");
-            }
-            sender.sendMessage(MessageUtils.color(plugin, message));
-            return true;
-        }
-        return false;
+    private boolean handleEconomyFailure(CommandSender sender, EconomyResponse response, String bankName) {
+        return BankResponseMessages.handleFailure(sender, plugin, response, bankName);
     }
 }
