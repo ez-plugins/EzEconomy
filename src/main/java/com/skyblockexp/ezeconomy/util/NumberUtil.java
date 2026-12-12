@@ -27,39 +27,23 @@ public class NumberUtil {
         String lower = raw.toLowerCase(Locale.ROOT);
         try {
             BigDecimal multiplier = BigDecimal.ONE;
-            if (lower.endsWith("k")) {
-                multiplier = BigDecimal.valueOf(1_000L);
-                lower = lower.substring(0, lower.length() - 1);
-            } else if (lower.endsWith("m")) {
-                multiplier = BigDecimal.valueOf(1_000_000L);
-                lower = lower.substring(0, lower.length() - 1);
-            } else if (lower.endsWith("b")) {
-                multiplier = BigDecimal.valueOf(1_000_000_000L);
-                lower = lower.substring(0, lower.length() - 1);
-            } else if (lower.endsWith("t")) {
-                multiplier = BigDecimal.valueOf(1_000_000_000_000L);
-                lower = lower.substring(0, lower.length() - 1);
-            } else if (lower.endsWith("qa")) {
-                multiplier = BigDecimal.valueOf(1_000_000_000_000_000L);
-                lower = lower.substring(0, lower.length() - 2);
-            } else if (lower.endsWith("qi")) {
-                multiplier = new BigDecimal("1000000000000000000");
-                lower = lower.substring(0, lower.length() - 2);
-            } else if (lower.endsWith("sx")) {
-                multiplier = new BigDecimal("1000000000000000000000");
-                lower = lower.substring(0, lower.length() - 2);
-            } else if (lower.endsWith("sp")) {
-                multiplier = new BigDecimal("1000000000000000000000000");
-                lower = lower.substring(0, lower.length() - 2);
-            } else if (lower.endsWith("oc")) {
-                multiplier = new BigDecimal("1000000000000000000000000000");
-                lower = lower.substring(0, lower.length() - 2);
-            } else if (lower.endsWith("no")) {
-                multiplier = new BigDecimal("1000000000000000000000000000000");
-                lower = lower.substring(0, lower.length() - 2);
-            } else if (lower.endsWith("dc")) {
-                multiplier = new BigDecimal("1000000000000000000000000000000000");
-                lower = lower.substring(0, lower.length() - 2);
+            String[] suffixes = {"k", "m", "b", "t", "qa", "qi", "sx", "sp", "oc", "no", "dc"};
+            for (int i = 0; i < suffixes.length; i++) {
+                String suffix = suffixes[i];
+                if (!lower.endsWith(suffix)) continue;
+                String rest = lower.substring(0, lower.length() - suffix.length());
+                // Multi-letter suffixes must directly follow a number so that stray text is not
+                // misread as a multiplier.
+                String trimmed = rest.trim();
+                if (suffix.length() > 1 && (trimmed.isEmpty()
+                        || !(Character.isDigit(trimmed.charAt(trimmed.length() - 1))
+                            || trimmed.charAt(trimmed.length() - 1) == '.'))) {
+                    continue;
+                }
+                multiplier = BigDecimal.TEN.pow(i < 4 ? 3 * (i + 1) : 15 + 3 * (i - 4));
+                lower = rest;
+                break;
+            }
 
             // Normalize spacing and non-digit separators
             String candidate = lower.replaceAll("\\s+", "");
