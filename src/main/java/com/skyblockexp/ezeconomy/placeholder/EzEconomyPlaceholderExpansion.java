@@ -122,7 +122,7 @@ public class EzEconomyPlaceholderExpansion extends PlaceholderExpansion {
             return null;
         }
         double amount = context.storage.getBalance(context.player.getUniqueId(), currency);
-        return context.currencyFormatter.formatPriceForMessage(amount, currency);
+        return context.currencyFormatter.formatPriceForPlaceholder(amount, currency);
     }
 
     private String resolveShortBalance(RequestContext context, String currency) {

@@ -142,13 +142,17 @@ money-format:
       thousand: 1000
       million: 1000000
       billion: 1000000000
+      trillion: 1000000000000
     suffixes:
-      thousand: "K"
-      million: "M"
-      billion: "B"
+      thousand: "k"
+      million: "m"
+      billion: "b"
+      trillion: "t"
+      # Higher tiers (default suffixes): quadrillion "qa", quintillion "qi", sextillion "sx",
+      # septillion "sp", octillion "oc", nonillion "no", decillion "dc". Add them here to override.
     precision: 1
   colors:
-    useColors: true
+    useColors: false           # opt-in: color prices in chat messages (not placeholders)
     positive: "&a"             # legacy color code prefix for positive values
     negative: "&c"             # legacy color code prefix for negative values
 
