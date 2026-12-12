@@ -119,7 +119,7 @@ public class EzEconomyPAPIExpansion extends PlaceholderExpansion {
                     StorageProvider storage = ezPlugin.getStorageOrWarn();
                     if (storage == null) return safe(ezPlugin.getCurrencyFormatter().format(0d, currency));
                     double bal = storage.getBalance(uuid, currency);
-                    return safe(ezPlugin.getCurrencyFormatter().formatPriceForMessage(bal, currency));
+                    return safe(ezPlugin.getCurrencyFormatter().formatPriceForPlaceholder(bal, currency));
                 }
             }
 
