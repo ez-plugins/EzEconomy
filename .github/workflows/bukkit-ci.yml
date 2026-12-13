@@ -20,9 +20,14 @@ jobs:
         include:
           - lane: legacy
             paper_version: 26.1.2.build.57-stable
+            mockbukkit_artifact: mockbukkit-v26.1.2
+            mockbukkit_version: 4.113.1
             bytecode_split: ""
           - lane: modern
-            paper_version: 26.2.build.49-alpha
+            # Tests run on Paper 26.3 (newest version MockBukkit supports); the next step compiles against 26.4.
+            paper_version: 26.3.build.273-stable
+            mockbukkit_artifact: mockbukkit-v26.3
+            mockbukkit_version: 4.134.1
             bytecode_split: "-Dbytecode.split=modern"
     steps:
       - uses: actions/checkout@v7
@@ -47,8 +52,12 @@ jobs:
             ${{ matrix.bytecode_split }} \
             -Dpaper.version=${{ matrix.paper_version }} \
             -Dmockbukkit.groupId=org.mockbukkit.mockbukkit \
-            -Dmockbukkit.artifactId=mockbukkit-v26.1.2 \
-            -Dmockbukkit.version=4.113.1 \
+            -Dmockbukkit.artifactId=${{ matrix.mockbukkit_artifact }} \
+            -Dmockbukkit.version=${{ matrix.mockbukkit_version }} \
             -pl ezeconomy-bukkit -am clean test package
+
+      - name: Compile modern lane against Paper 26.4 (tests pending MockBukkit v26.4)
+        if: matrix.lane == 'modern'
+        run: mvn -B -DskipTests -Dbytecode.split=modern -pl ezeconomy-bukkit -am clean package
 
 
