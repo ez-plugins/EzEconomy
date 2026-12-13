@@ -534,7 +534,7 @@
                 <maven.compiler.target>21</maven.compiler.target>
                 <maven.compiler.release>21</maven.compiler.release>
                 <paper.version>${paper.version.java21lane}</paper.version>
-                <!-- No MockBukkit build exists for Paper 26.4 yet; v26.3 is the newest. Run tests with -Dpaper.version=26.3.build.273-stable until v26.4 is published. -->
+                <!-- No released MockBukkit exists for Paper 26.4 yet; v26.3 is the newest release. CI overrides these with a MockBukkit 26.4 build from source (see bukkit-ci.yml). -->
                 <mockbukkit.artifactId>mockbukkit-v26.3</mockbukkit.artifactId>
                 <mockbukkit.version>4.134.1</mockbukkit.version>
                 <adventure.version>${adventure.version.modern}</adventure.version>

@@ -24,10 +24,11 @@ jobs:
             mockbukkit_version: 4.113.1
             bytecode_split: ""
           - lane: modern
-            # Tests run on Paper 26.3 (newest version MockBukkit supports); the next step compiles against 26.4.
-            paper_version: 26.3.build.273-stable
-            mockbukkit_artifact: mockbukkit-v26.3
-            mockbukkit_version: 4.134.1
+            # MockBukkit has no released 26.4 artifact yet, so it is built from its open upgrade/v26.4 PR
+            # (MockBukkit/MockBukkit#1694), pinned to a commit. Switch to a released version once available.
+            paper_version: 26.4.build.64-alpha
+            mockbukkit_artifact: mockbukkit-v26.4
+            mockbukkit_version: dev-0be79e6
             bytecode_split: "-Dbytecode.split=modern"
     steps:
       - uses: actions/checkout@v7
@@ -37,6 +38,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+
+      - name: Restore MockBukkit 26.4 build (modern lane)
+        if: matrix.lane == 'modern'
+        id: mockbukkit-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/mockbukkit/mockbukkit/mockbukkit-v26.4
+          key: mockbukkit-v26.4-0be79e60abe7aff020ddda097034a3119e835ad2
+
+      - name: Build MockBukkit 26.4 from source (modern lane)
+        if: matrix.lane == 'modern' && steps.mockbukkit-cache.outputs.cache-hit != 'true'
+        run: |
+          git init "$RUNNER_TEMP/MockBukkit"
+          cd "$RUNNER_TEMP/MockBukkit"
+          git remote add origin https://github.com/MockBukkit/MockBukkit.git
+          git fetch --depth 1 origin 0be79e60abe7aff020ddda097034a3119e835ad2
+          git checkout --detach FETCH_HEAD
+          ./gradlew --no-daemon publishToMavenLocal -x test -x javadoc
+          ls ~/.m2/repository/org/mockbukkit/mockbukkit/mockbukkit-v26.4/${{ matrix.mockbukkit_version }}
 
       - name: Cache Maven local repository
         uses: actions/cache@v6
@@ -55,9 +75,3 @@ jobs:
             -Dmockbukkit.artifactId=${{ matrix.mockbukkit_artifact }} \
             -Dmockbukkit.version=${{ matrix.mockbukkit_version }} \
             -pl ezeconomy-bukkit -am clean test package
-
-      - name: Compile modern lane against Paper 26.4 (tests pending MockBukkit v26.4)
-        if: matrix.lane == 'modern'
-        run: mvn -B -DskipTests -Dbytecode.split=modern -pl ezeconomy-bukkit -am clean package
-
-
