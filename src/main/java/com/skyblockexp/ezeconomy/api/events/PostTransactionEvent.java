@@ -21,10 +21,26 @@ public class PostTransactionEvent extends Event {
     private final BigDecimal targetBefore;
     private final BigDecimal targetAfter;
 
+    private final String currency; // may be null
+    private final BigDecimal fee;
+    private final UUID feeRecipient; // may be null
+
     public PostTransactionEvent(UUID source, UUID target, BigDecimal amount, TransactionType type,
                                 boolean success,
                                 BigDecimal sourceBefore, BigDecimal sourceAfter,
                                 BigDecimal targetBefore, BigDecimal targetAfter) {
+        this(source, target, amount, type, success, sourceBefore, sourceAfter, targetBefore, targetAfter,
+                null, BigDecimal.ZERO, null);
+    }
+
+    public PostTransactionEvent(UUID source, UUID target, BigDecimal amount, TransactionType type,
+                                boolean success,
+                                BigDecimal sourceBefore, BigDecimal sourceAfter,
+                                BigDecimal targetBefore, BigDecimal targetAfter,
+                                String currency, BigDecimal fee, UUID feeRecipient) {
+        this.currency = currency;
+        this.fee = fee == null ? BigDecimal.ZERO : fee;
+        this.feeRecipient = feeRecipient;
         this.source = source;
         this.target = target;
         this.amount = amount;
@@ -46,6 +62,13 @@ public class PostTransactionEvent extends Event {
     public BigDecimal getSourceAfter() { return sourceAfter; }
     public BigDecimal getTargetBefore() { return targetBefore; }
     public BigDecimal getTargetAfter() { return targetAfter; }
+
+    /** Currency of {@link #getAmount()}, or {@code null} if the publisher did not supply it. */
+    public String getCurrency() { return currency; }
+    /** Fee the source paid on top of the amount; zero when no fee was charged. */
+    public BigDecimal getFee() { return fee; }
+    /** Account that received the fee, or {@code null} if there was none or it was removed. */
+    public UUID getFeeRecipient() { return feeRecipient; }
 
     @Override
     public HandlerList getHandlers() { return HANDLERS; }
