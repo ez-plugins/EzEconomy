@@ -109,7 +109,8 @@ caching-strategy: LOCAL
 performance:
   # Enables the Vault deposit/withdraw hot path for single-server LOCAL cache mode.
   # Balance changes are applied to memory immediately and flushed to storage
-  # asynchronously, with a final flush during plugin shutdown.
+  # asynchronously, with a final flush during plugin shutdown. Balances are read from storage, so
+  # changes made by commands are respected.
   fast-vault-mutations:
     enabled: true
     shutdown-flush-timeout-ms: 15000
@@ -182,6 +183,12 @@ pay:
   confirmation:
     threshold: -1.0
     timeout_seconds: 30
+
+  # Send player payments through the registered Vault economy, so plugins that wrap Vault see them.
+  # Only applies to payments in the default currency. A Vault payment is a separate withdraw and
+  # deposit instead of one atomic transfer. Also turns off performance.fast-vault-mutations, so Vault
+  # calls write to storage immediately. Default: false.
+  use_vault: false
 
   # Pay-all (*) feature
   pay_all:

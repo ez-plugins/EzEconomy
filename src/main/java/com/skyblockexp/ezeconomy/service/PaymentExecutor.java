@@ -12,6 +12,8 @@ import com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult;
 import com.skyblockexp.ezeconomy.api.storage.StorageProvider;
 import com.skyblockexp.ezeconomy.util.EventDispatcher;
 
+import net.milkbowl.vault.economy.Economy;
+
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -148,7 +150,7 @@ public class PaymentExecutor {
 
             // Fee and post event run after the locks are released: dispatching the event may have to
             // wait for the main thread, which could itself be waiting on one of these locks.
-            boolean feeCharged = creditFee(plugin, storage, fromUuid, currency, fee, feeRecipient);
+            boolean feeCharged = creditFee(plugin, storage, null, fromUuid, currency, fee, feeRecipient);
             firePostEvent(plugin, fromUuid, toUuid, currency, amountDecimal,
                     feeCharged ? fee : BigDecimal.ZERO, feeCharged ? feeRecipient : null,
                     moved.sourceAfter + debitAmount, moved.sourceAfter,
@@ -187,26 +189,39 @@ public class PaymentExecutor {
             return true;
         }
 
-        // Simple transfer
-        debug(plugin, "PaymentExecutor: performing simple transfer via storage.transfer");
-        TransferResult transfer = fee.signum() == 0
-                ? storage.transfer(fromUuid, toOffline.getUniqueId(), currency, netAmount)
-                : storage.transfer(fromUuid, toOffline.getUniqueId(), currency, debitAmount, netAmount);
-        plugin.getLogger().info("PaymentExecutor: transfer result success=" + transfer.isSuccess()
-                + " debit=" + debitAmount + " " + currency
-                + " fromBalancePost=" + transfer.getFromBalance()
-                + " toBalancePost=" + transfer.getToBalance());
-        if (!transfer.isSuccess()) {
-            debug(plugin, "PaymentExecutor: transfer failed, sending not_enough_money");
-            MessageUtils.send(from, plugin, "not_enough_money");
-            return true;
+        // Simple transfer: through Vault when enabled, otherwise one atomic storage transfer
+        final double sourceAfter;
+        final double targetAfter;
+        final Economy vault = VaultPayments.find(plugin, currency);
+        if (vault != null) {
+            debug(plugin, "PaymentExecutor: performing transfer via Vault");
+            VaultPayments.Balances balances = VaultPayments.transfer(plugin, vault, from, toOffline, debitAmount, netAmount);
+            if (balances == null) return true;
+            sourceAfter = balances.sourceAfter;
+            targetAfter = balances.targetAfter;
+        } else {
+            debug(plugin, "PaymentExecutor: performing simple transfer via storage.transfer");
+            TransferResult transfer = fee.signum() == 0
+                    ? storage.transfer(fromUuid, toOffline.getUniqueId(), currency, netAmount)
+                    : storage.transfer(fromUuid, toOffline.getUniqueId(), currency, debitAmount, netAmount);
+            plugin.getLogger().info("PaymentExecutor: transfer result success=" + transfer.isSuccess()
+                    + " debit=" + debitAmount + " " + currency
+                    + " fromBalancePost=" + transfer.getFromBalance()
+                    + " toBalancePost=" + transfer.getToBalance());
+            if (!transfer.isSuccess()) {
+                debug(plugin, "PaymentExecutor: transfer failed, sending not_enough_money");
+                MessageUtils.send(from, plugin, "not_enough_money");
+                return true;
+            }
+            sourceAfter = transfer.getFromBalance();
+            targetAfter = transfer.getToBalance();
         }
 
-        boolean feeCharged = creditFee(plugin, storage, fromUuid, currency, fee, feeRecipient);
+        boolean feeCharged = creditFee(plugin, storage, vault, fromUuid, currency, fee, feeRecipient);
         firePostEvent(plugin, fromUuid, toOffline.getUniqueId(), currency, amountDecimal,
                 feeCharged ? fee : BigDecimal.ZERO, feeCharged ? feeRecipient : null,
-                transfer.getFromBalance() + debitAmount, transfer.getFromBalance(),
-                transfer.getToBalance() - netAmount, transfer.getToBalance());
+                sourceAfter + debitAmount, sourceAfter,
+                targetAfter - netAmount, targetAfter);
 
         String amountWithSymbol = plugin.getCurrencyFormatter().formatPriceForMessage(netAmount, currency);
         String defaultCur = plugin.getDefaultCurrency();
@@ -281,15 +296,24 @@ public class PaymentExecutor {
     /**
      * Pays an already debited fee to its recipient. Without a recipient the fee stays out of the
      * economy. If the recipient cannot be credited the payer is refunded and false is returned.
+     * A non-null {@code vault} is used instead of storage.
      */
-    static boolean creditFee(EzEconomyPlugin plugin, StorageProvider storage, UUID payer, String currency,
-                             BigDecimal fee, UUID feeRecipient) {
+    static boolean creditFee(EzEconomyPlugin plugin, StorageProvider storage, Economy vault, UUID payer,
+                             String currency, BigDecimal fee, UUID feeRecipient) {
         if (fee.signum() == 0 || feeRecipient == null) return true;
-        if (storage.depositAndGetBalance(feeRecipient, currency, fee.doubleValue()).isSuccess()) return true;
+        if (credit(plugin, storage, vault, feeRecipient, currency, fee.doubleValue())) return true;
         plugin.getLogger().warning("PaymentExecutor: could not credit fee of " + fee + " " + currency
                 + " to " + feeRecipient + ", refunding " + payer);
-        storage.deposit(payer, currency, fee.doubleValue());
+        if (!credit(plugin, storage, vault, payer, currency, fee.doubleValue())) {
+            plugin.getLogger().severe("PaymentExecutor: could not refund fee of " + fee + " " + currency + " to " + payer);
+        }
         return false;
+    }
+
+    private static boolean credit(EzEconomyPlugin plugin, StorageProvider storage, Economy vault, UUID uuid,
+                                  String currency, double amount) {
+        if (vault != null) return VaultPayments.deposit(plugin, vault, uuid, amount);
+        return storage.depositAndGetBalance(uuid, currency, amount).isSuccess();
     }
 
     static void firePostEvent(EzEconomyPlugin plugin, UUID from, UUID to, String currency, BigDecimal amount,

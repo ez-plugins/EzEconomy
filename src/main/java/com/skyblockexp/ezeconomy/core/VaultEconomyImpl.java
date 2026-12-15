@@ -1,8 +1,8 @@
 package com.skyblockexp.ezeconomy.core;
 
-import com.skyblockexp.ezeconomy.api.EzEconomyAPI;
 import com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult;
 import com.skyblockexp.ezeconomy.api.storage.StorageProvider;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -50,10 +50,8 @@ public class VaultEconomyImpl implements Economy {
         return null;
     }
     private final EzEconomyPlugin plugin;
-    private final EzEconomyAPI api;
     private final boolean fastVaultMutationsEnabled;
     private final long fastVaultMutationShutdownTimeoutMs;
-    private final Map<String, Double> fastBalances = new ConcurrentHashMap<>();
     private final Map<String, Object> fastBalanceLocks = new ConcurrentHashMap<>();
     private final Map<String, PendingPlayerBalanceWrite> pendingPlayerWrites = new ConcurrentHashMap<>();
     private final Object fastMutationExecutorLock = new Object();
@@ -61,7 +59,6 @@ public class VaultEconomyImpl implements Economy {
 
     public VaultEconomyImpl(EzEconomyPlugin plugin) {
         this.plugin = plugin;
-        this.api = new EzEconomyAPI(plugin.getStorage());
         FileConfiguration config = getConfigSafely();
         this.fastVaultMutationsEnabled = isFastVaultMutationConfigEnabled(config);
         this.fastVaultMutationShutdownTimeoutMs = config == null
@@ -152,13 +149,11 @@ public class VaultEconomyImpl implements Economy {
     @Override
     public double getBalance(OfflinePlayer player) {
         StorageProvider storage = getStorageProvider();
-        if (canUseFastVaultMutations(storage)) {
-            Double fastBalance = fastBalances.get(balanceKey(player.getUniqueId(), plugin.getDefaultCurrency()));
-            if (fastBalance != null) {
-                return fastBalance.doubleValue();
-            }
+        if (storage == null) {
+            warnStorage("reading balance of", player.getName());
+            return 0.0;
         }
-        return api.getBalance(player.getUniqueId(), plugin.getDefaultCurrency()).getBalance();
+        return currentBalance(storage, player.getUniqueId(), plugin.getDefaultCurrency());
     }
 
     // ----------------------------------------------------------------------
@@ -177,14 +172,8 @@ public class VaultEconomyImpl implements Economy {
             warnStorage("checking funds for", player.getName());
             return false;
         }
-        if (canUseFastVaultMutations(storage)) {
-            Double fastBalance = fastBalances.get(balanceKey(player.getUniqueId(), plugin.getDefaultCurrency()));
-            if (fastBalance != null) {
-                return fastBalance.doubleValue() >= amount;
-            }
-        }
         try {
-            return storage.getBalance(player.getUniqueId(), plugin.getDefaultCurrency()) >= amount;
+            return currentBalance(storage, player.getUniqueId(), plugin.getDefaultCurrency()) >= amount;
         } catch (Exception ex) {
             plugin.getLogger().warning("Exception when checking funds for " + player.getName() + ": " + ex.getMessage());
             return false;
@@ -473,7 +462,10 @@ public class VaultEconomyImpl implements Economy {
     }
 
     private boolean canUseFastVaultMutations(StorageProvider storage) {
-        return storage != null && fastVaultMutationsEnabled && plugin.getLockManager() == null;
+        // With pay.use_vault, player payments go through here. They must be in storage when they
+        // complete, and a failed write must reach the caller so it can refund, so the fast path is off.
+        return storage != null && fastVaultMutationsEnabled && plugin.getLockManager() == null
+                && !plugin.getConfig().getBoolean("pay.use_vault", false);
     }
 
     private FileConfiguration getConfigSafely() {
@@ -498,19 +490,41 @@ public class VaultEconomyImpl implements Economy {
         return strategy == null || "LOCAL".equalsIgnoreCase(strategy.trim());
     }
 
+    /** The stored balance plus any Vault change that has not been written yet. */
+    private double currentBalance(StorageProvider storage, UUID uuid, String currency) {
+        String key = balanceKey(uuid, currency);
+        synchronized (getFastBalanceLock(key)) {
+            return balanceWithPending(storage, uuid, currency, pendingPlayerWrites.get(key)).doubleValue();
+        }
+    }
+
+    private static BigDecimal balanceWithPending(StorageProvider storage, UUID uuid, String currency,
+                                                 PendingPlayerBalanceWrite pending) {
+        BigDecimal stored = BigDecimal.valueOf(storage.getBalance(uuid, currency));
+        return pending == null ? stored : stored.add(pending.delta);
+    }
+
+    /**
+     * Records a change to be written asynchronously. Only the change is kept, never a balance, so it
+     * adds to whatever commands and other plugins have written to storage in the meantime.
+     */
     private EconomyMutationResult mutateFastPlayerBalance(StorageProvider storage, UUID uuid, String currency, double amount, boolean withdraw) {
         String key = balanceKey(uuid, currency);
         synchronized (getFastBalanceLock(key)) {
-            Double currentFast = fastBalances.get(key);
-            double current = currentFast != null ? currentFast.doubleValue() : storage.getBalance(uuid, currency);
-            if (withdraw && current < amount) {
-                fastBalances.put(key, current);
-                return EconomyMutationResult.failure(current, INSUFFICIENT_FUNDS);
+            PendingPlayerBalanceWrite pending = pendingPlayerWrites.get(key);
+            BigDecimal current = balanceWithPending(storage, uuid, currency, pending);
+            BigDecimal change = BigDecimal.valueOf(amount);
+            if (withdraw && current.compareTo(change) < 0) {
+                return EconomyMutationResult.failure(current.doubleValue(), INSUFFICIENT_FUNDS);
             }
-            double updated = withdraw ? current - amount : current + amount;
-            fastBalances.put(key, updated);
-            enqueuePlayerBalanceWrite(key, storage, uuid, currency, updated);
-            return EconomyMutationResult.success(updated);
+            if (withdraw) change = change.negate();
+            if (pending == null) {
+                pendingPlayerWrites.put(key, new PendingPlayerBalanceWrite(storage, uuid, currency, change));
+                getFastMutationExecutor().execute(() -> flushPlayerBalanceWrite(key));
+            } else {
+                pending.delta = pending.delta.add(change);
+            }
+            return EconomyMutationResult.success(current.add(change).doubleValue());
         }
     }
 
@@ -522,30 +536,39 @@ public class VaultEconomyImpl implements Economy {
         return uuid.toString() + ':' + currency;
     }
 
-    private void enqueuePlayerBalanceWrite(String key, StorageProvider storage, UUID uuid, String currency, double balance) {
-        PendingPlayerBalanceWrite write = new PendingPlayerBalanceWrite(storage, uuid, currency, balance);
-        PendingPlayerBalanceWrite previous = pendingPlayerWrites.put(key, write);
-        if (previous == null) {
-            getFastMutationExecutor().execute(() -> flushPlayerBalanceWrite(key));
+    /**
+     * Writes all pending Vault changes now. Called before EzEconomy code uses storage directly, so it
+     * does not act on a balance that is still missing a Vault change.
+     */
+    public void flushPendingWrites() {
+        for (String key : pendingPlayerWrites.keySet()) {
+            flushPlayerBalanceWrite(key);
         }
     }
 
     private void flushPlayerBalanceWrite(String key) {
-        while (true) {
+        // Held during the write, so a reader never sees the change twice or not at all.
+        synchronized (getFastBalanceLock(key)) {
             PendingPlayerBalanceWrite write = pendingPlayerWrites.remove(key);
-            if (write == null) {
+            if (write == null || write.delta.signum() == 0) {
                 return;
             }
             try {
-                write.storage.setBalance(write.uuid, write.currency, write.balance);
+                EconomyMutationResult result = write.delta.signum() > 0
+                        ? write.storage.depositAndGetBalance(write.uuid, write.currency, write.delta.doubleValue())
+                        : write.storage.withdrawAndGetBalance(write.uuid, write.currency, write.delta.negate().doubleValue());
+                if (!result.isSuccess()) {
+                    logFlushFailure(write, result.getFailureReason());
+                }
             } catch (Throwable t) {
-                plugin.getLogger().severe("[EzEconomy] Fast Vault balance flush failed for "
-                        + write.uuid + " (" + write.currency + "): " + t.getMessage());
-            }
-            if (!pendingPlayerWrites.containsKey(key)) {
-                return;
+                logFlushFailure(write, t.getMessage());
             }
         }
+    }
+
+    private void logFlushFailure(PendingPlayerBalanceWrite write, String reason) {
+        plugin.getLogger().severe("[EzEconomy] Fast Vault balance flush failed, change of " + write.delta.toPlainString()
+                + " " + write.currency + " for " + write.uuid + " was not saved: " + reason);
     }
 
     private ExecutorService getFastMutationExecutor() {
@@ -593,13 +616,13 @@ public class VaultEconomyImpl implements Economy {
         private final StorageProvider storage;
         private final UUID uuid;
         private final String currency;
-        private final double balance;
+        private BigDecimal delta; // guarded by the balance lock of this account
 
-        private PendingPlayerBalanceWrite(StorageProvider storage, UUID uuid, String currency, double balance) {
+        private PendingPlayerBalanceWrite(StorageProvider storage, UUID uuid, String currency, BigDecimal delta) {
             this.storage = storage;
             this.uuid = uuid;
             this.currency = currency;
-            this.balance = balance;
+            this.delta = delta;
         }
     }
 

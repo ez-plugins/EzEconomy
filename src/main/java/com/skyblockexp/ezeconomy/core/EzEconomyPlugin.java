@@ -139,6 +139,9 @@ public class EzEconomyPlugin extends JavaPlugin {
      * Returns the storage provider, logging a warning if not available.
      */
     public StorageProvider getStorageOrWarn() {
+        // Callers act on storage directly, so Vault changes still waiting to be written go first.
+        VaultEconomyImpl vault = vaultEconomy;
+        if (vault != null) vault.flushPendingWrites();
         if (storage == null && !storageWarningLogged) {
             getLogger().warning("Storage provider is not initialized!");
             storageWarningLogged = true;

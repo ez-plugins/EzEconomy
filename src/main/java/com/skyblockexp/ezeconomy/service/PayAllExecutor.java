@@ -8,6 +8,9 @@ import com.skyblockexp.ezeconomy.util.CurrencyUtil;
 import com.skyblockexp.ezeconomy.util.EventDispatcher;
 import com.skyblockexp.ezeconomy.util.MessageUtils;
 
+import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault.economy.EconomyResponse;
+
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -108,9 +111,20 @@ public final class PayAllExecutor {
         if (cancelledWithoutReason) MessageUtils.send(from, plugin, "payment_cancelled");
         if (payments.isEmpty()) return true;
 
+        // With pay.use_vault the default currency moves through Vault; other currencies use storage.
+        Economy vault = VaultPayments.find(plugin, currency);
+        // Payer balance before the payments, reported in the post events.
         double balance = storage.getBalance(fromUuid, currency);
         if (!bypassWithdraw) {
-            if (balance < total.doubleValue() || !storage.tryWithdraw(fromUuid, currency, total.doubleValue())) {
+            if (vault != null) {
+                EconomyResponse withdrawal = vault.has(from, total.doubleValue())
+                        ? vault.withdrawPlayer(from, total.doubleValue()) : null;
+                if (withdrawal == null || !withdrawal.transactionSuccess()) {
+                    MessageUtils.send(from, plugin, "not_enough_money");
+                    return true;
+                }
+                balance = withdrawal.balance + total.doubleValue();
+            } else if (balance < total.doubleValue() || !storage.tryWithdraw(fromUuid, currency, total.doubleValue())) {
                 MessageUtils.send(from, plugin, "not_enough_money");
                 return true;
             }
@@ -120,18 +134,22 @@ public final class PayAllExecutor {
         int paid = 0;
         for (Payment payment : payments) {
             double debit = bypassWithdraw ? 0.0 : amount.add(payment.fee).doubleValue();
-            EconomyMutationResult credit = storage.depositAndGetBalance(payment.recipient, payment.creditCurrency, payment.creditAmount);
-            if (!credit.isSuccess()) {
+            Economy recipientVault = payment.creditCurrency.equalsIgnoreCase(currency) ? vault : null;
+            Double recipientAfter = creditRecipient(plugin, storage, recipientVault, payment);
+            if (recipientAfter == null) {
                 plugin.getLogger().warning("PayAllExecutor: could not credit " + payment.recipient);
-                if (!bypassWithdraw) storage.deposit(fromUuid, currency, debit);
+                if (!bypassWithdraw) {
+                    if (vault != null) VaultPayments.deposit(plugin, vault, fromUuid, debit);
+                    else storage.deposit(fromUuid, currency, debit);
+                }
                 continue;
             }
             paid++;
-            boolean feeCharged = PaymentExecutor.creditFee(plugin, storage, fromUuid, currency, payment.fee, payment.feeRecipient);
+            boolean feeCharged = PaymentExecutor.creditFee(plugin, storage, vault, fromUuid, currency, payment.fee, payment.feeRecipient);
             PaymentExecutor.firePostEvent(plugin, fromUuid, payment.recipient, currency, amount,
                     feeCharged ? payment.fee : BigDecimal.ZERO, feeCharged ? payment.feeRecipient : null,
                     balance, balance - debit,
-                    credit.getBalance() - payment.creditAmount, credit.getBalance());
+                    recipientAfter - payment.creditAmount, recipientAfter);
             balance -= debit;
 
             OfflinePlayer op = Bukkit.getOfflinePlayer(payment.recipient);
@@ -151,6 +169,21 @@ public final class PayAllExecutor {
             from.sendMessage(summary);
         }
         return true;
+    }
+
+    /** Returns the recipient's balance after the credit, or null if the credit failed. */
+    private static Double creditRecipient(EzEconomyPlugin plugin, StorageProvider storage, Economy vault, Payment payment) {
+        if (vault == null) {
+            EconomyMutationResult result = storage.depositAndGetBalance(payment.recipient, payment.creditCurrency, payment.creditAmount);
+            return result.isSuccess() ? result.getBalance() : null;
+        }
+        try {
+            EconomyResponse response = vault.depositPlayer(Bukkit.getOfflinePlayer(payment.recipient), payment.creditAmount);
+            return response.transactionSuccess() ? response.balance : null;
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("PayAllExecutor: Vault deposit threw: " + e);
+            return null;
+        }
     }
 
     private static List<UUID> findRecipients(EzEconomyPlugin plugin, StorageProvider storage, UUID payer, String currency) {

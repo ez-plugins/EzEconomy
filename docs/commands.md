@@ -57,6 +57,26 @@ Permissions shown in parentheses are required to run the command. Commands witho
 - Use a permissions plugin to control which groups can access administrative commands.
 - For multi-currency servers, `/currency` controls each player's preferred display currency.
 
+## Paying through Vault (`pay.use_vault`)
+
+By default player payments move money through EzEconomy's storage in one atomic transfer, which other
+plugins cannot intercept through the Vault API. Set `pay.use_vault: true` (default: `false`) to make
+`/pay`, the pay GUI and `/pay *` call `withdrawPlayer` and `depositPlayer` on the registered Vault
+economy instead, so a plugin that wraps that economy sees the payments.
+
+- While the option is on, `performance.fast-vault-mutations` is not used: every Vault deposit and
+  withdrawal, from any plugin, is written to storage immediately. This is slower, but a payment is saved when it
+  completes and a failed deposit can be refunded.
+- Vault calls cannot name a currency, so only default-currency payments go through Vault. Other
+  currencies, and recipients who prefer another currency, are handled by EzEconomy as usual. In
+  `/pay *` the total is still withdrawn through Vault and only those recipients are credited directly.
+- A single payment is two calls instead of one atomic transfer. A failed deposit is refunded, but a
+  server crash between the two calls can lose money. The storage `TRANSFER` events are not fired.
+- The wrapper must be the economy Vault returns. EzEconomy registers with priority `Highest`, so a
+  wrapper needs that priority and must register after EzEconomy.
+- Refunds are Vault deposits too, so a wrapper that charges on deposit also sees those.
+- Do not charge the same tax in a Vault wrapper and in a `PlayerPayPlayerEvent` listener.
+
 ## Pay All (`/pay *`)
 
 Using `/pay * <amount>` sends the specified amount to multiple recipients at once. This feature is configurable and permission-gated.
