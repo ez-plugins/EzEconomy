@@ -19,6 +19,8 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ### Fixed
 
+- Fast Vault mutations no longer overwrite balance changes made by commands such as `/eco give` or `/pay`.
+  They now write the deposited or withdrawn amount instead of a cached balance.
 - `/pay confirm` for a `/pay *` payment now pays all recipients instead of looking for a player named `*`.
 - `/pay *` no longer leaves earlier recipients paid while refunding the payer when a later recipient's currency cannot be converted.
 

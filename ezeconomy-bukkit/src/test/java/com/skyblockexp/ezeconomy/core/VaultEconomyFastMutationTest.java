@@ -55,8 +55,7 @@ class VaultEconomyFastMutationTest {
 
         vault.shutdown();
         assertEquals(15.0, storage.getBalance(uuid, "dollar"), 0.0001);
-        assertEquals(0, storage.depositAndGetBalanceCalls);
-        assertEquals(1, storage.setBalanceCalls);
+        assertEquals(1, storage.depositAndGetBalanceCalls);
     }
 
     @Test
