@@ -10,6 +10,7 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 ### Added
 
 - `PlayerPayPlayerEvent#setFee` / `setFeeRecipient` / `getCurrency`, so plugins can add a fee or tax to player payments ([#211](https://github.com/ez-plugins/EzEconomy/issues/211)).
+- `pay.use_vault` option (off by default) to send default-currency player payments through the registered Vault economy.
 - A `PostTransactionEvent` of type `PAY` after every successful player payment, with `getCurrency`, `getFee` and `getFeeRecipient`.
 
 ### Changed

@@ -183,6 +183,11 @@ pay:
     threshold: -1.0
     timeout_seconds: 30
 
+  # Send player payments through the registered Vault economy, so plugins that wrap Vault see them.
+  # Only applies to payments in the default currency. A Vault payment is a separate withdraw and
+  # deposit instead of one atomic transfer. Default: false.
+  use_vault: false
+
   # Pay-all (*) feature
   pay_all:
     # Enabled by default. Set to false to disable /pay * entirely.

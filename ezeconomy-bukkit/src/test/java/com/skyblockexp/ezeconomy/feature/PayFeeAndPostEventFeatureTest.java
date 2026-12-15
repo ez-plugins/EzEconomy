@@ -7,8 +7,13 @@ import com.skyblockexp.ezeconomy.core.EzEconomyPlugin;
 import com.skyblockexp.ezeconomy.feature.support.TestSupport;
 import com.skyblockexp.ezeconomy.manager.CurrencyPreferenceManager;
 import com.skyblockexp.ezeconomy.service.PaymentExecutor;
+import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault.economy.EconomyResponse;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.plugin.ServicePriority;
+import org.bukkit.plugin.ServicesManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +21,7 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -197,6 +203,79 @@ class PayFeeAndPostEventFeatureTest {
 
         assertEquals(89.0, balance(payer.getUniqueId()), 1e-9);
         assertEquals(10.0, balance(payee.getUniqueId()), 1e-9);
+        assertEquals(1, payPosts.size());
+    }
+
+    /** Replaces the Vault economy with one that records calls and forwards them to EzEconomy. */
+    private List<String> wrapVault(String rejectedDepositTo) {
+        List<String> calls = new ArrayList<>();
+        ServicesManager services = server.getServicesManager();
+        Economy real = services.getRegistration(Economy.class).getProvider();
+        Economy wrapper = (Economy) Proxy.newProxyInstance(Economy.class.getClassLoader(), new Class<?>[]{Economy.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("withdrawPlayer") || method.getName().equals("depositPlayer")) {
+                        String name = ((OfflinePlayer) args[0]).getName();
+                        calls.add(method.getName() + " " + name + " " + args[1]);
+                        if (method.getName().equals("depositPlayer") && rejectedDepositTo.equals(name)) {
+                            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "rejected");
+                        }
+                    }
+                    return method.invoke(real, args);
+                });
+        services.unregister(Economy.class, real);
+        services.register(Economy.class, wrapper, plugin, ServicePriority.Highest);
+        return calls;
+    }
+
+    @Test
+    void useVaultOff_paymentBypassesVault() {
+        List<String> calls = wrapVault("");
+
+        pay("10");
+
+        assertTrue(calls.isEmpty());
+        assertEquals(10.0, balance(payee.getUniqueId()), 1e-9);
+    }
+
+    @Test
+    void useVault_paymentGoesThroughVaultIncludingFee() {
+        plugin.getConfig().set("pay.use_vault", true);
+        List<String> calls = wrapVault("");
+        chargeFee("2", null);
+
+        pay("10");
+
+        assertEquals(List.of("withdrawPlayer payer 12.0", "depositPlayer payee 10.0"), calls);
+        assertEquals(88.0, balance(payer.getUniqueId()), 1e-9);
+        assertEquals(10.0, balance(payee.getUniqueId()), 1e-9);
+        assertEquals(1, payPosts.size());
+        assertEquals(88.0, payPosts.get(0).getSourceAfter().doubleValue(), 1e-9);
+    }
+
+    @Test
+    void useVault_rejectedDepositRefundsPayerAndFiresNoPostEvent() {
+        plugin.getConfig().set("pay.use_vault", true);
+        List<String> calls = wrapVault("payee");
+
+        pay("10");
+
+        assertEquals(List.of("withdrawPlayer payer 10.0", "depositPlayer payee 10.0", "depositPlayer payer 10.0"), calls);
+        assertEquals(100.0, balance(payer.getUniqueId()), 1e-9);
+        assertEquals(0.0, balance(payee.getUniqueId()), 1e-9);
+        assertTrue(payPosts.isEmpty());
+    }
+
+    @Test
+    void useVault_payAllGoesThroughVault() {
+        plugin.getConfig().set("pay.use_vault", true);
+        payer.addAttachment(plugin, "ezeconomy.pay", true);
+        payer.addAttachment(plugin, "ezeconomy.payall", true);
+        List<String> calls = wrapVault("");
+
+        payer.performCommand("payall 10");
+
+        assertEquals(List.of("withdrawPlayer payer 10.0", "depositPlayer payee 10.0"), calls);
+        assertEquals(90.0, balance(payer.getUniqueId()), 1e-9);
         assertEquals(1, payPosts.size());
     }
 
