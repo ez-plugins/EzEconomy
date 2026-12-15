@@ -28,6 +28,8 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 - Tab completion for `/eco`, `/pay`, `/payall` and `/balance` now suggests online players only by default. Offline names are opt-in and need at least 3 typed characters.
 - The offline player name cache is refreshed on a background thread (from the storage backend when it has names, otherwise from the server) and is warmed at startup.
+- Updated the bundled SQLite JDBC driver (`org.xerial:sqlite-jdbc`) from 3.46.1.3 to 3.55.0.0.
+- Build and test dependency updates: `maven-jar-plugin` 3.5.1 and JUnit Jupiter 6.1.3.
 
 ### Fixed
 
