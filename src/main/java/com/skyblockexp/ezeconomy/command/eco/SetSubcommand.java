@@ -60,7 +60,7 @@ public class SetSubcommand implements Subcommand {
 
         storage.setBalance(target.getUniqueId(), currency, amount);
         String amountWithSymbol = plugin.getCurrencyFormatter().formatPriceForMessage(amount, currency);
-        MessageUtils.send(sender, plugin, "set", Map.of("player", target.getName(), "balance", amountWithSymbol));
+        MessageUtils.send(sender, plugin, "set", Map.of("player", target.getName() == null ? args[0] : target.getName(), "balance", amountWithSymbol));
         return true;
     }
 }

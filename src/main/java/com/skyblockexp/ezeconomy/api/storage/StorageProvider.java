@@ -236,7 +236,7 @@ public interface StorageProvider {
      * @return TransferResult with updated balances and status
      */
     default TransferResult transfer(UUID fromUuid, UUID toUuid, String currency, double debitAmount, double creditAmount) {
-        if (debitAmount < 0 || creditAmount < 0) {
+        if (!(debitAmount >= 0) || !(creditAmount >= 0)) {
             return TransferResult.failure(getBalance(fromUuid, currency), getBalance(toUuid, currency));
         }
         // Prefer plugin-provided LockManager for distributed locking if available

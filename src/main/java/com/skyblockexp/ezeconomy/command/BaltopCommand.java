@@ -95,7 +95,7 @@ public class BaltopCommand implements CommandExecutor {
                 OfflinePlayer player = Bukkit.getOfflinePlayer(entry.getKey());
                 MessageUtils.send(sender, plugin, "rank_balance", java.util.Map.of(
                     "rank", String.valueOf(rank),
-                    "player", player.getName(),
+                    "player", player.getName() == null ? MessageUtils.format(plugin, "unknown_player") : player.getName(),
                     "balance", plugin.getCurrencyFormatter().formatPriceForMessage(entry.getValue(), currency)
                 ));
                 rank++;

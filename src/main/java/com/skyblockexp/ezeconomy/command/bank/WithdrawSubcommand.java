@@ -49,17 +49,21 @@ public class WithdrawSubcommand implements Subcommand {
         }
 
         Double amount = NumberUtil.parseDouble(amountStr);
-        if (amount == null || amount <= 0) {
+        if (amount == null || !(amount > 0) || amount.isInfinite()) {
             com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "invalid_amount");
             return true;
         }
+        StorageProvider storage = plugin.getStorageOrWarn();
+        if (storage == null) return true;
+        if (storage.bankExists(bankName) && !BankAccess.isOwnerOrMember(storage, sender, bankName)) {
+            com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "no_permission");
+            return true;
+        }
+
         EconomyResponse withdrawResponse = plugin.getEconomy().bankWithdraw(bankName, currency, amount);
         if (handleEconomyFailure(sender, withdrawResponse, bankName)) {
             return true;
         }
-
-        StorageProvider storage = plugin.getStorageOrWarn();
-        if (storage == null) return true;
         org.bukkit.entity.Player playerSender = sender instanceof org.bukkit.entity.Player ? (org.bukkit.entity.Player) sender : null;
         if (playerSender != null) {
             try {

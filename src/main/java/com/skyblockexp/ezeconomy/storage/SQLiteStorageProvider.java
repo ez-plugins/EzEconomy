@@ -542,6 +542,9 @@ public class SQLiteStorageProvider implements StorageProvider {
 
     @Override
     public com.skyblockexp.ezeconomy.storage.TransferResult transfer(UUID fromUuid, UUID toUuid, String currency, double debitAmount, double creditAmount) {
+        if (!(debitAmount >= 0) || !(creditAmount >= 0)) {
+            return com.skyblockexp.ezeconomy.storage.TransferResult.failure(getBalance(fromUuid, currency), getBalance(toUuid, currency));
+        }
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
         if (lm == null) {
             double fromBefore = getBalance(fromUuid, currency);

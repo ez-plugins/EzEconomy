@@ -46,8 +46,9 @@ public class EzEconomyVelocity {
 	@Subscribe
 	public void onPluginMessage(PluginMessageEvent event) {
 		if (!CHANNEL.equals(event.getIdentifier())) return;
-		if (!(event.getSource() instanceof ServerConnection source)) return;
+		// Always consume: backends cannot tell a proxy message from one a modded client sent.
 		event.setResult(PluginMessageEvent.ForwardResult.handled());
+		if (!(event.getSource() instanceof ServerConnection source)) return;
 
 		byte[] data = event.getData();
 

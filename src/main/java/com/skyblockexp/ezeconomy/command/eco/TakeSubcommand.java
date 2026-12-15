@@ -41,8 +41,11 @@ public class TakeSubcommand implements Subcommand {
         double amount = money.getAmount().doubleValue();
 
         if (args.length == 2) {
-            plugin.getEconomy().withdrawPlayer(target, amount);
-            MessageUtils.send(sender, plugin, "withdrew", Map.of("name", target.getName(), "amount", plugin.getCurrencyFormatter().formatPriceForMessage(amount, plugin.getDefaultCurrency())));
+            if (!plugin.getEconomy().withdrawPlayer(target, amount).transactionSuccess()) {
+                MessageUtils.send(sender, plugin, "not_enough_money");
+                return true;
+            }
+            MessageUtils.send(sender, plugin, "withdrew", Map.of("name", target.getName() == null ? args[0] : target.getName(), "amount", plugin.getCurrencyFormatter().formatPriceForMessage(amount, plugin.getDefaultCurrency())));
             return true;
         }
 
@@ -68,7 +71,7 @@ public class TakeSubcommand implements Subcommand {
             return true;
         }
         String amountWithSymbol = plugin.getCurrencyFormatter().formatPriceForMessage(amount, currency);
-        MessageUtils.send(sender, plugin, "withdrew", Map.of("name", target.getName(), "amount", amountWithSymbol));
+        MessageUtils.send(sender, plugin, "withdrew", Map.of("name", target.getName() == null ? args[0] : target.getName(), "amount", amountWithSymbol));
         return true;
     }
 }

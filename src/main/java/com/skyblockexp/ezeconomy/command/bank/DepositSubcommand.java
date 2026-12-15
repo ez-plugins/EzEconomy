@@ -19,7 +19,7 @@ public class DepositSubcommand implements Subcommand {
 
     @Override
     public boolean execute(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("ezeconomy.bank.deposit") && !sender.hasPermission("ezeconomy.bank.admin")) {
+        if (!(sender.hasPermission("ezeconomy.user.bank.deposit") || sender.hasPermission("ezeconomy.bank.deposit")) && !sender.hasPermission("ezeconomy.bank.admin")) {
             com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "no_permission");
             return true;
         }
@@ -49,12 +49,18 @@ public class DepositSubcommand implements Subcommand {
         }
 
         Double amount = NumberUtil.parseDouble(amountStr);
-        if (amount == null || amount <= 0) {
+        if (amount == null || !(amount > 0) || amount.isInfinite()) {
             com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "invalid_amount");
             return true;
         }
         StorageProvider storage = plugin.getStorageOrWarn();
         if (storage == null) return true;
+
+        // The shorthand picks a bank by the sender's name, which anyone may have registered first.
+        if (args.length == 1 && storage.bankExists(bankName) && !BankAccess.isOwnerOrMember(storage, sender, bankName)) {
+            com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "no_permission");
+            return true;
+        }
 
         boolean walletDebited = false;
         org.bukkit.entity.Player playerSender = sender instanceof org.bukkit.entity.Player ? (org.bukkit.entity.Player) sender : null;

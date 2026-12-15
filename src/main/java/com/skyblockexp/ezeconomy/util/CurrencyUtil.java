@@ -117,10 +117,16 @@ public final class CurrencyUtil {
                     return new ConversionResult(targetUnits, usedSource);
                 }
 
-                // non-integer target: round to targetDecimals
-                BigDecimal converted = result.setScale(targetDecimals, RoundingMode.HALF_UP);
-                // assume full amount used from source for non-integer flows
-                return new ConversionResult(converted, amount);
+                // Always round the target down: rounding up lets a round trip create money. The first
+                // step only absorbs the error of reciprocal rates (0.999999999999 -> 1).
+                BigDecimal converted = result.setScale(Math.max(8, targetDecimals), RoundingMode.HALF_UP)
+                        .setScale(targetDecimals, RoundingMode.DOWN);
+                if (converted.signum() == 0) {
+                    return new ConversionResult(BigDecimal.ZERO, BigDecimal.ZERO);
+                }
+                // Take only the source needed for what was converted
+                BigDecimal usedSource = converted.divide(acc, sourceDecimals, RoundingMode.CEILING).min(amount);
+                return new ConversionResult(converted, usedSource);
             }
             var neighbors = rates.getOrDefault(curC, java.util.Collections.emptyMap());
             for (var nb : neighbors.entrySet()) {

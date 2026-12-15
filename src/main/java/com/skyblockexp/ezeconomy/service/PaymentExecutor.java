@@ -36,6 +36,11 @@ public class PaymentExecutor {
 
     public static boolean execute(EzEconomyPlugin plugin, Player from, String toName, BigDecimal amountDecimal, String currency, boolean knownOffline) {
         if (from == null || toName == null || amountDecimal == null) return false;
+        // A negative payment would move money from the recipient to the payer.
+        if (amountDecimal.signum() <= 0) {
+            MessageUtils.send(from, plugin, "must_be_positive");
+            return true;
+        }
         double netAmount = amountDecimal.doubleValue();
         StorageProvider storage = plugin.getStorageOrWarn();
         if (storage == null) return true;
@@ -164,12 +169,12 @@ public class PaymentExecutor {
                 double equiv = CurrencyUtil.convert(plugin, netAmount, currency, defaultCur);
                 if (!Double.isNaN(equiv)) {
                     String equivDisplay = plugin.getCurrencyFormatter().formatPriceForMessage(equiv, defaultCur);
-                    MessageUtils.send(from, plugin, "paid_other_currency", java.util.Map.of("player", toOffline.getName(), "amount", payerDisplay, "amount_default", equivDisplay));
+                    MessageUtils.send(from, plugin, "paid_other_currency", java.util.Map.of("player", nameOf(toOffline, toName), "amount", payerDisplay, "amount_default", equivDisplay));
                 } else {
-                    MessageUtils.send(from, plugin, "paid", java.util.Map.of("player", toOffline.getName(), "amount", payerDisplay));
+                    MessageUtils.send(from, plugin, "paid", java.util.Map.of("player", nameOf(toOffline, toName), "amount", payerDisplay));
                 }
             } else {
-                MessageUtils.send(from, plugin, "paid", java.util.Map.of("player", toOffline.getName(), "amount", payerDisplay));
+                MessageUtils.send(from, plugin, "paid", java.util.Map.of("player", nameOf(toOffline, toName), "amount", payerDisplay));
             }
             if (toOffline.isOnline() && toOffline.getPlayer() != null) {
                 if (!currency.equalsIgnoreCase(defaultCur)) {
@@ -184,7 +189,7 @@ public class PaymentExecutor {
                     MessageUtils.send(toOffline.getPlayer(), plugin, "received", java.util.Map.of("player", from.getName(), "amount", receiverDisplay));
                 }
             } else {
-                notifyCrossServer(plugin, toUuid, toOffline.getName(), from.getName(), receiverDisplay, recipientCurrency);
+                notifyCrossServer(plugin, toUuid, nameOf(toOffline, toName), from.getName(), receiverDisplay, recipientCurrency);
             }
             return true;
         }
@@ -229,22 +234,26 @@ public class PaymentExecutor {
             double equiv = CurrencyUtil.convert(plugin, netAmount, currency, defaultCur);
             if (!Double.isNaN(equiv)) {
                 String equivDisplay = plugin.getCurrencyFormatter().formatPriceForMessage(equiv, defaultCur);
-                MessageUtils.send(from, plugin, "paid_other_currency", java.util.Map.of("player", toOffline.getName(), "amount", amountWithSymbol, "amount_default", equivDisplay));
+                MessageUtils.send(from, plugin, "paid_other_currency", java.util.Map.of("player", nameOf(toOffline, toName), "amount", amountWithSymbol, "amount_default", equivDisplay));
             } else {
-                MessageUtils.send(from, plugin, "paid", java.util.Map.of("player", toOffline.getName(), "amount", amountWithSymbol));
+                MessageUtils.send(from, plugin, "paid", java.util.Map.of("player", nameOf(toOffline, toName), "amount", amountWithSymbol));
             }
         } else {
-            MessageUtils.send(from, plugin, "paid", java.util.Map.of("player", toOffline.getName(), "amount", amountWithSymbol));
+            MessageUtils.send(from, plugin, "paid", java.util.Map.of("player", nameOf(toOffline, toName), "amount", amountWithSymbol));
         }
         if (toOffline.isOnline() && toOffline.getPlayer() != null) {
             MessageUtils.send(toOffline.getPlayer(), plugin, "received", java.util.Map.of("player", from.getName(), "amount", amountWithSymbol));
         } else {
-            notifyCrossServer(plugin, toOffline.getUniqueId(), toOffline.getName(), from.getName(), amountWithSymbol, currency);
+            notifyCrossServer(plugin, toOffline.getUniqueId(), nameOf(toOffline, toName), from.getName(), amountWithSymbol, currency);
         }
         return true;
     }
 
     /** Balances after a converted-currency transfer. */
+    private static String nameOf(OfflinePlayer player, String typed) {
+        return player.getName() == null ? typed : player.getName();
+    }
+
     private static final class ConvertedTransfer {
         private final double creditAmount;
         private final double sourceAfter;
@@ -275,6 +284,10 @@ public class PaymentExecutor {
         double creditAmount = CurrencyUtil.convert(plugin, netAmount, currency, recipientCurrency);
         if (Double.isNaN(creditAmount)) {
             MessageUtils.send(from, plugin, "unknown_currency", java.util.Map.of("currency", recipientCurrency));
+            return null;
+        }
+        if (creditAmount <= 0) {
+            MessageUtils.send(from, plugin, "conversion_too_small");
             return null;
         }
         boolean withdrew = storage.tryWithdraw(fromUuid, currency, debitAmount);

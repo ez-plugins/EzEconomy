@@ -55,6 +55,10 @@ public final class PayAllExecutor {
      * <p>Must be called on the main thread.</p>
      */
     public static boolean execute(EzEconomyPlugin plugin, Player from, BigDecimal amount, String currency) {
+        if (amount.signum() <= 0) {
+            MessageUtils.send(from, plugin, "must_be_positive");
+            return true;
+        }
         StorageProvider storage = plugin.getStorageOrWarn();
         if (storage == null) return true;
 
@@ -100,6 +104,10 @@ public final class PayAllExecutor {
                     MessageUtils.send(from, plugin, "unknown_currency", Map.of("currency", preferred));
                     return true;
                 }
+            }
+            if (creditAmount <= 0) {
+                MessageUtils.send(from, plugin, "conversion_too_small");
+                continue;
             }
             BigDecimal fee = bypassWithdraw ? BigDecimal.ZERO : event.getFee();
             payments.add(new Payment(recipient, creditCurrency, creditAmount, fee,

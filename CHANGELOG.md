@@ -7,6 +7,17 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ## [Unreleased]
 
+### Security
+
+- `/bank withdraw` now requires being an owner or member of the bank (or `ezeconomy.bank.admin`). Before, any player could empty any bank.
+- `/bank deposit` and `/bank withdraw` reject unparseable amounts. Before, they could set a balance to `NaN`, which could then be spent without limit.
+- Negative custom amounts in the pay GUI are rejected, as are negative or `NaN` amounts in payments, storage transfers and the Vault methods.
+- Currency conversion always rounds down, and the shipped `euro -> gem` rate is now `0.01`. Both allowed converting back and forth for profit. Existing `config.yml` files keep their old rate.
+- The BungeeCord and Velocity plugins drop `ezeconomy:*` messages sent by players. Update the proxy jar too.
+- `/bank addmember` and `removemember` are limited to the bank's owner (or `ezeconomy.bank.admin`).
+- The `/bank deposit <amount>` shorthand no longer pays into another player's bank that carries your name.
+- Player-renamed chests are no longer treated as plugin menus, and the confirm button checks the pay permission.
+
 ### Added
 
 - `PlayerPayPlayerEvent#setFee` / `setFeeRecipient` / `getCurrency`, so plugins can add a fee or tax to player payments ([#211](https://github.com/ez-plugins/EzEconomy/issues/211)).
@@ -19,6 +30,12 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ### Fixed
 
+- `/bank deposit` is available to players with `ezeconomy.user.bank.deposit` (granted by default), not only operators.
+- A bank deposit that is refused, or aimed at a bank that does not exist, no longer takes the money (YML and MongoDB).
+- Amounts with trailing text such as `1O00` are rejected instead of being read as `1`.
+- The custom amount in the pay GUI keeps the selected currency, and dragging items into a menu no longer loses them.
+- `/eco give` and `/eco take` no longer report success when they failed.
+- Bank names are limited to letters, digits, `_` and `-` on `/bank create`.
 - Fast Vault mutations no longer overwrite balance changes made by commands such as `/eco give` or `/pay`.
   They now write the deposited or withdrawn amount instead of a cached balance.
 - `/pay confirm` for a `/pay *` payment now pays all recipients instead of looking for a player named `*`.

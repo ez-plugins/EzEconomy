@@ -275,7 +275,7 @@ public class YMLStorageProvider implements StorageProvider {
                 if (token != null) {
                     YamlConfiguration pdata = loadPlayerData(uuid);
                     double balance = pdata.getDouble("balances." + currency, 0.0);
-                    if (balance < amount) {
+                    if (!(balance >= amount)) {
                         return false;
                     }
                     pdata.set("balances." + currency, balance - amount);
@@ -292,7 +292,7 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 YamlConfiguration pdata = loadPlayerData(uuid);
                 double balance = pdata.getDouble("balances." + currency, 0.0);
-                if (balance < amount) {
+                if (!(balance >= amount)) {
                     return false;
                 }
                 pdata.set("balances." + currency, balance - amount);
@@ -627,7 +627,7 @@ public class YMLStorageProvider implements StorageProvider {
                     EventDispatcher.fireSync(plugin, pre);
                     if (pre.isCancelled()) return false;
 
-                    if (balance < amount) return false;
+                    if (!(balance >= amount)) return false;
                     pdata.set("banks." + name + ".balances." + currency, balance - amount);
                     saveBankData(name, pdata);
 
@@ -653,7 +653,7 @@ public class YMLStorageProvider implements StorageProvider {
                 if (pre.isCancelled()) return false;
             }
 
-            if (balance < amount) return false;
+            if (!(balance >= amount)) return false;
             pdata.set("banks." + name + ".balances." + currency, balance - amount);
             saveBankData(name, pdata);
 
@@ -667,6 +667,23 @@ public class YMLStorageProvider implements StorageProvider {
 
     @Override
     public void depositBank(String name, String currency, double amount) {
+        applyBankDeposit(name, currency, amount);
+    }
+
+    /** Reports a refused or impossible deposit, so the caller can give the money back. */
+    @Override
+    public com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult depositBankAndGetBalance(String name, String currency, double amount) {
+        if (!bankExists(name)) {
+            return com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult.failure(0.0, "Bank does not exist");
+        }
+        boolean applied = applyBankDeposit(name, currency, amount);
+        double balance = getBankBalance(name, currency);
+        return applied
+                ? com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult.success(balance)
+                : com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult.failure(balance, "Deposit refused");
+    }
+
+    private boolean applyBankDeposit(String name, String currency, double amount) {
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
         UUID bankId = UUID.nameUUIDFromBytes(name.getBytes());
         if (lm != null) {
@@ -675,19 +692,19 @@ public class YMLStorageProvider implements StorageProvider {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
                     YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return;
+                    if (pdata == null) return false;
                     double balance = pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
 
                     BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT);
                     EventDispatcher.fireSync(plugin, pre);
-                    if (pre.isCancelled()) return;
+                    if (pre.isCancelled()) return false;
 
                     pdata.set("banks." + name + ".balances." + currency, balance + amount);
                     saveBankData(name, pdata);
 
                     BankPostTransactionEvent post = new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(balance), BigDecimal.valueOf(balance + amount));
                     EventDispatcher.fireSync(plugin, post);
-                    return;
+                    return true;
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -697,13 +714,13 @@ public class YMLStorageProvider implements StorageProvider {
         }
         synchronized (getBankLock(name)) {
             YamlConfiguration pdata = loadBankData(name);
-            if (pdata == null) return;
+            if (pdata == null) return false;
             double balance = pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
             boolean bankingEnabled = plugin.getConfig().getBoolean("banking.enabled", true);
             if (bankingEnabled) {
                 BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT);
                 EventDispatcher.fireSync(plugin, pre);
-                if (pre.isCancelled()) return;
+                if (pre.isCancelled()) return false;
             }
 
             pdata.set("banks." + name + ".balances." + currency, balance + amount);
@@ -714,6 +731,7 @@ public class YMLStorageProvider implements StorageProvider {
                 EventDispatcher.fireSync(plugin, post);
             }
         }
+        return true;
     }
 
     @Override
