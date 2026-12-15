@@ -35,37 +35,46 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ---
 
-## [3.2.0] - 2026-07-04
+## [3.2.0] - 2026-12-14
 
 ### Server owner quick guide
 
 | If your server runs... | Use this Bukkit jar | Paper API lane |
 | --- | --- | --- |
 | Java 17 + MC `1.17.x`-`1.20.x` | `ezeconomy-bukkit-<version>-legacy.jar` | `26.1.x` |
-| Java 21+ + MC `1.21.x` | `ezeconomy-bukkit-<version>-modern.jar` | `26.2.x` |
+| Java 21+ + MC `1.21.x` | `ezeconomy-bukkit-<version>-modern.jar` | `26.4.x` |
 
 Only install one EzEconomy Bukkit jar at a time.
 
 ### Added
+- Large-number abbreviations are now supported up to decillion (`k`, `m`, `b`, `t`, `qa`, `qi`, `sx`, `sp`, `oc`, `no`, `dc`) when parsing amounts and in short formats (`%ezeconomy_balance_short%`).
+- `money-format` is now fully wired into formatting and placeholders:
+	- `compact.suffixes` / `compact.thresholds` accept every tier from `thousand` to `decillion`, so custom suffixes such as `千` or `百万` work.
+	- `roundingMode`, `showTrailingZeros` and `negativeFormat` (`-amount` or `(amount)`) are now honoured.
+	- `colors.positive` / `colors.negative` color prices in chat messages (opt-in with `colors.useColors: true`; placeholders never get color codes).
+- Vault-related messages are now translatable through the language files.
 - New plain PlaceholderAPI balance outputs for scoreboards, chat, and external formatting plugins: `%ezeconomy_balance_plain%` and `%ezeconomy_balance_plain_<currency>%`.
 - Dual Bukkit release artifacts for runtime compatibility across both supported lanes:
 	- `ezeconomy-bukkit-<version>-legacy.jar` for Java 17 / MC `1.17.x`-`1.20.x`
 	- `ezeconomy-bukkit-<version>-modern.jar` for Java 21+ / MC `1.21+`
 
 ### Changed
-- **Paper/MC compatibility baseline updated** for this release line: builds and CI now target the current Paper 26.2 lane for modern MC `1.21.x+` servers while keeping the plugin output on Java 17 bytecode for `1.17+` compatibility.
+- **Paper/MC compatibility baseline updated** for this release line: builds and CI now target the current Paper 26.4 lane for modern MC `1.21.x+` servers while keeping the plugin output on Java 17 bytecode for `1.17+` compatibility.
 - PlaceholderAPI balance placeholders now follow your configured currency suffix placement more consistently.
 - Build configuration now uses a bytecode/version split for Adventure dependencies:
 	- default lane resolves Adventure `4.26.1` (Java 17-safe)
 	- `-Dbytecode.split=modern` lane resolves Adventure `5.2.0`
 - Paper API compatibility is now explicitly split by Java runtime lane:
 	- Java 17 artifact lane (`-legacy` jar) targets Paper API `26.1.x`
-	- Java 21+ artifact lane (`-modern` jar) targets Paper API `26.2.x`
+	- Java 21+ artifact lane (`-modern` jar) targets Paper API `26.4.x`
 	- Both are modern Paper API branches; `legacy/modern` naming refers only to the artifact/runtime lane.
 - Smoke tests now build both artifacts and select the correct plugin JAR per Java lane.
 - Release pipeline now publishes both Bukkit artifacts on GitHub Releases and Modrinth.
+- Modern lane now targets Paper API `26.4` (Minecraft 26.4 support); CI builds MockBukkit 26.4 from source until a release is published.
 
 ### Fixed
+- `money-format.pattern`, `locale`, `compact.suffixes` and other `money-format` settings were ignored by `/baltop`, chat messages and placeholders; they now apply (#190).
+- EzEconomy could load after plugins that look up an economy provider on startup (SweetPlayerMarket, SweetMail, PlayerTitle), so they did not detect it. EzEconomy now declares `loadbefore` for them (#191, #192).
 - Fixed inconsistent balance display formatting between servers with different locale settings (for example comma vs dot decimal separators).
 - Improved reliability of top-balance placeholder output under heavy cache churn.
 - Prevented Java 17 startup failures on MC `1.19.x` caused by loading Adventure `5.x` classes (class file version `65`) in Java 17 runtimes (max class file version `61`).
@@ -73,7 +82,9 @@ Only install one EzEconomy Bukkit jar at a time.
 ### Server owner notes
 - Recommended for Paper `1.21.x` networks that want the latest tested API lane.
 - If your scoreboard/tab/chat setup currently appends suffixes externally, switch to `%ezeconomy_balance_plain%` to avoid duplicate suffixes.
-- No config migration is required for this release.
+- No config migration is required for this release. To customise the new higher compact tiers (`quadrillion` to `decillion`), copy them from the default `config.yml` into your `money-format.compact` section; tiers you do not set keep their built-in suffix.
+- `money-format.colors.useColors` defaults to `false`; enable it to color prices in chat messages.
+- `money-format.roundingMode` now defaults to `HALF_UP` as documented.
 - Existing Java 17 servers should use the `-legacy` jar.
 - Existing Java 21+ servers should use the `-modern` jar.
 

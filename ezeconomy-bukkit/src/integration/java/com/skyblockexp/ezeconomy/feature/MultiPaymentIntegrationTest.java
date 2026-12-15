@@ -167,7 +167,15 @@ public class MultiPaymentIntegrationTest {
             });
         }
         ex.shutdown();
-        assertTrue(ex.awaitTermination(60, TimeUnit.SECONDS), "Executor did not terminate");
+        // MockBukkit only runs "main thread" tasks (EventDispatcher.fireSync) when the scheduler is ticked,
+        // so tick it from the test thread while the worker threads finish.
+        org.mockbukkit.mockbukkit.ServerMock server = MockBukkit.getMock();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        while (!ex.isTerminated() && System.nanoTime() < deadline) {
+            server.getScheduler().performOneTick();
+            ex.awaitTermination(5, TimeUnit.MILLISECONDS);
+        }
+        assertTrue(ex.isTerminated(), "Executor did not terminate");
 
         double total = 0.0;
         for (UUID u : uuids) {

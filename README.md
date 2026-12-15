@@ -16,7 +16,7 @@
 | Your runtime | Download this Bukkit jar | Notes |
 | --- | --- | --- |
 | Java 17 + MC `1.17.x`-`1.20.x` | `ezeconomy-bukkit-<version>-legacy.jar` | Uses Adventure `4.26.1`, Paper API `26.1.x` |
-| Java 21+ + MC `1.21.x` | `ezeconomy-bukkit-<version>-modern.jar` | Uses Adventure `5.2.0`, Paper API `26.2.x` |
+| Java 21+ + MC `1.21.x` | `ezeconomy-bukkit-<version>-modern.jar` | Uses Adventure `5.2.0`, Paper API `26.4.x` |
 
 Keep only one EzEconomy Bukkit jar in your `plugins/` folder.
 
@@ -24,7 +24,7 @@ Keep only one EzEconomy Bukkit jar in your `plugins/` folder.
 - Java 21+ runtime: Minecraft `1.21.x` (`1.21.11` currently validated in CI)
 - Paper API branches validated by lane:
   - Java 17 artifact lane (`-legacy` jar): `26.1.x`
-  - Java 21+ artifact lane (`-modern` jar): `26.2.x`
+  - Java 21+ artifact lane (`-modern` jar): `26.4.x`
 - Note: `legacy/modern` labels apply to runtime artifact lanes, not to Paper API age.
 - Bukkit release artifacts:
   - `ezeconomy-bukkit-<version>-legacy.jar` for Java 17 / MC `1.17.x` through `1.20.x`
