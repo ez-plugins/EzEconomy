@@ -265,6 +265,19 @@ class PayFeeAndPostEventFeatureTest {
         assertTrue(payPosts.isEmpty());
     }
 
+    /** Regression: cached Vault balances overwrote changes such as /eco give. */
+    @Test
+    void useVault_keepsBalanceChangesMadeOutsideVault() {
+        plugin.getConfig().set("pay.use_vault", true);
+
+        pay("10");
+        storage.setBalance(payer.getUniqueId(), DOLLAR, 500.0);
+        pay("10");
+
+        assertEquals(490.0, balance(payer.getUniqueId()), 1e-9);
+        assertEquals(20.0, balance(payee.getUniqueId()), 1e-9);
+    }
+
     @Test
     void useVault_payAllGoesThroughVault() {
         plugin.getConfig().set("pay.use_vault", true);

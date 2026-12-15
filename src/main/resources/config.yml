@@ -185,7 +185,8 @@ pay:
 
   # Send player payments through the registered Vault economy, so plugins that wrap Vault see them.
   # Only applies to payments in the default currency. A Vault payment is a separate withdraw and
-  # deposit instead of one atomic transfer. Default: false.
+  # deposit instead of one atomic transfer. Also turns off performance.fast-vault-mutations, so Vault
+  # calls write to storage immediately. Default: false.
   use_vault: false
 
   # Pay-all (*) feature

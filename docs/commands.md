@@ -64,6 +64,9 @@ plugins cannot intercept through the Vault API. Set `pay.use_vault: true` (defau
 `/pay`, the pay GUI and `/pay *` call `withdrawPlayer` and `depositPlayer` on the registered Vault
 economy instead, so a plugin that wraps that economy sees the payments.
 
+- While the option is on, `performance.fast-vault-mutations` is not used: every Vault deposit and
+  withdrawal, from any plugin, is written to storage immediately. This is slower, but a payment is saved when it
+  completes and a failed deposit can be refunded.
 - Vault calls cannot name a currency, so only default-currency payments go through Vault. Other
   currencies, and recipients who prefer another currency, are handled by EzEconomy as usual. In
   `/pay *` the total is still withdrawn through Vault and only those recipients are credited directly.

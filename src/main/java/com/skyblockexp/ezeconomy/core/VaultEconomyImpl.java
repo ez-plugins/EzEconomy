@@ -473,7 +473,10 @@ public class VaultEconomyImpl implements Economy {
     }
 
     private boolean canUseFastVaultMutations(StorageProvider storage) {
-        return storage != null && fastVaultMutationsEnabled && plugin.getLockManager() == null;
+        // With pay.use_vault, player payments go through here. They must be in storage when they
+        // complete, and a failed write must reach the caller so it can refund, so the fast path is off.
+        return storage != null && fastVaultMutationsEnabled && plugin.getLockManager() == null
+                && !plugin.getConfig().getBoolean("pay.use_vault", false);
     }
 
     private FileConfiguration getConfigSafely() {
