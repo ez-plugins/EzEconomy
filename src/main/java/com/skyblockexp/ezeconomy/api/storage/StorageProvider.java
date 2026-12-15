@@ -141,6 +141,37 @@ public interface StorageProvider {
     }
 
     /**
+     * Returns the last known player names (UUID to name) that this backend has stored.
+     * <p>
+     * Used to build the tab-completion name cache without scanning the server's
+     * playerdata folder. Implementations should only return players that have a real
+     * stored name (never a UUID placeholder). Called from a background thread, so a
+     * blocking query is acceptable. The default returns an empty map, which makes the
+     * caller fall back to the Bukkit offline player list.
+     * </p>
+     * @return map of UUID to last known name; never null
+     */
+    default Map<UUID, String> getKnownPlayers() {
+        return java.util.Collections.emptyMap();
+    }
+
+    /**
+     * Adds a stored (uuid, name) pair to {@code out} if both are usable: the UUID must
+     * parse and the name must be non-blank and not just the UUID placeholder that some
+     * providers store when the real name was unknown.
+     */
+    static void collectKnownPlayer(Map<UUID, String> out, String uuid, String name) {
+        if (uuid == null || name == null) return;
+        String trimmed = name.trim();
+        if (trimmed.isEmpty() || trimmed.equalsIgnoreCase(uuid.trim())) return;
+        try {
+            out.put(UUID.fromString(uuid.trim()), trimmed);
+        } catch (IllegalArgumentException ignored) {
+            // not a UUID: skip
+        }
+    }
+
+    /**
      * Persists player info (UUID, name, display name) to the storage backend.
      * Called on player join to keep the player lookup table up to date.
      * @param uuid player UUID

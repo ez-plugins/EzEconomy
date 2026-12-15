@@ -22,6 +22,7 @@ class BalanceTabCompleterTest {
         MockBukkit.mock();
         plugin = MockBukkit.load(EzEconomyPlugin.class);
         PlayerLookup.refreshCache();
+        plugin.getConfig().set("tab-complete.include-offline", true);
     }
 
     @AfterEach

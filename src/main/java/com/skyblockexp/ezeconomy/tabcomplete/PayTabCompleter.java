@@ -32,24 +32,7 @@ public class PayTabCompleter implements TabCompleter {
                 return out;
             }
 
-            LinkedHashSet<String> merged = new LinkedHashSet<>();
-            for (org.bukkit.entity.Player p : Bukkit.getOnlinePlayers()) {
-                String name = p.getName();
-                if (name != null && name.toLowerCase().startsWith(partial)) {
-                    merged.add(name);
-                    if (merged.size() >= MAX_NAME_SUGGESTIONS) break;
-                }
-            }
-
-            if (merged.size() < MAX_NAME_SUGGESTIONS) {
-                List<String> offline = PlayerLookup.namesStartingWith(partial, MAX_NAME_SUGGESTIONS);
-                for (String name : offline) {
-                    merged.add(name);
-                    if (merged.size() >= MAX_NAME_SUGGESTIONS) break;
-                }
-            }
-
-            return new ArrayList<>(merged);
+            return PlayerNameSuggester.suggest(plugin, partial);
         }
         if (args.length == 2) {
             List<String> out = new ArrayList<>();

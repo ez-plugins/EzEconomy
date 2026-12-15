@@ -17,6 +17,24 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ---
 
+## [3.2.1] - 2026-12-15
+
+### Added
+
+- `tab-complete.include-offline` and `tab-complete.min-offline-chars` options in `config.yml` to control offline player name suggestions.
+- `StorageProvider#getKnownPlayers()` so each backend (YML, SQLite, MySQL, MongoDB) can supply stored player names for the name cache.
+
+### Changed
+
+- Tab completion for `/eco`, `/pay`, `/payall` and `/balance` now suggests online players only by default. Offline names are opt-in and need at least 3 typed characters.
+- The offline player name cache is refreshed on a background thread (from the storage backend when it has names, otherwise from the server) and is warmed at startup.
+
+### Fixed
+
+- Fixed TPS drops when tab-completing player names: the full offline player list was scanned on the main thread, and `/eco` returned every match without a limit.
+
+---
+
 ## [3.2.0] - 2026-12-14
 
 ### Server owner quick guide

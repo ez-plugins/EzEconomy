@@ -29,21 +29,7 @@ public class BalanceTabCompleter implements TabCompleter {
             List<String> res = new ArrayList<>();
             boolean canLookupOthers = sender.hasPermission("ezeconomy.user.balance.others") || sender.hasPermission("ezeconomy.balance.others");
             if (canLookupOthers) {
-                LinkedHashSet<String> names = new LinkedHashSet<>();
-                for (org.bukkit.entity.Player p : Bukkit.getOnlinePlayers()) {
-                    String name = p.getName();
-                    if (name != null && name.toLowerCase().startsWith(partial)) {
-                        names.add(name);
-                        if (names.size() >= MAX_NAME_SUGGESTIONS) break;
-                    }
-                }
-                if (names.size() < MAX_NAME_SUGGESTIONS) {
-                    for (String name : PlayerLookup.namesStartingWith(partial, MAX_NAME_SUGGESTIONS)) {
-                        names.add(name);
-                        if (names.size() >= MAX_NAME_SUGGESTIONS) break;
-                    }
-                }
-                res.addAll(names);
+                res.addAll(PlayerNameSuggester.suggest(plugin, partial));
             }
 
             // suggest currencies

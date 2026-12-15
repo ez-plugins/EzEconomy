@@ -20,6 +20,12 @@ public class ListenersComponent implements BootstrapComponent {
         // Keep PlayerLookup cache in sync with player activity
         Bukkit.getPluginManager().registerEvents(new PlayerLookupListener(), plugin);
         Bukkit.getPluginManager().registerEvents(new GuiListener(plugin), plugin);
+        // Warm the name cache off the main thread so the first lookup/Tab press is cheap
+        com.skyblockexp.ezeconomy.util.PlayerLookup.setKnownPlayerSource(() -> {
+            com.skyblockexp.ezeconomy.api.storage.StorageProvider storage = plugin.getStorage();
+            return storage == null ? java.util.Collections.<java.util.UUID, String>emptyMap() : storage.getKnownPlayers();
+        });
+        com.skyblockexp.ezeconomy.util.PlayerLookup.refreshCacheAsync();
     }
 
     @Override
