@@ -11,6 +11,14 @@ language: en
 # Keep `false` in production to avoid log spam.
 debug: false
 
+# Tab completion for player names (/pay, /eco, /balance).
+# Online players are always suggested. Offline players come from a cache that is
+# refreshed off the main thread; enabling this on servers with many stored players
+# is safe but increases the number of suggestions.
+tab-complete:
+  include-offline: false
+  min-offline-chars: 3 # Offline names are only suggested after this many typed characters
+
 # Daily login reward (optional)
 daily-reward:
   enabled: false

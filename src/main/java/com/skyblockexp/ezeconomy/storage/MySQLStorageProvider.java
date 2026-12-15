@@ -1467,6 +1467,22 @@ public class MySQLStorageProvider implements StorageProvider {
     }
 
     @Override
+    public Map<UUID, String> getKnownPlayers() {
+        Map<UUID, String> out = new java.util.HashMap<>();
+        synchronized (lock) {
+            try {
+                if (playerRepo == null) return out;
+                for (PlayerModel pm : playerRepo.query(PlayerModel.queryBuilder().build())) {
+                    StorageProvider.collectKnownPlayer(out, pm.getId(), pm.getName());
+                }
+            } catch (StorageException e) {
+                plugin.getLogger().warning("[EzEconomy] MySQL getKnownPlayers failed: " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    @Override
     public void persistPlayerInfo(UUID uuid, String name, String displayName) {
         if (uuid == null || name == null) return;
         synchronized (lock) {

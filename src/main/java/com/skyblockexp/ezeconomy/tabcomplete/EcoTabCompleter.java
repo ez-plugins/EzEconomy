@@ -27,7 +27,7 @@ public class EcoTabCompleter implements TabCompleter {
                     .collect(Collectors.toList());
         }
         if (args.length == 2) {
-            return com.skyblockexp.ezeconomy.util.PlayerLookup.namesStartingWith(args[1]);
+            return PlayerNameSuggester.suggest(plugin, args[1]);
         }
         // suggest currency at position 4: /eco give <player> <amount> [currency]
         if (args.length == 4) {

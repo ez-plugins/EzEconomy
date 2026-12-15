@@ -343,6 +343,22 @@ public class YMLStorageProvider implements StorageProvider {
     }
 
     @Override
+    public java.util.Map<UUID, String> getKnownPlayers() {
+        java.util.Map<UUID, String> out = new java.util.HashMap<>();
+        File[] files = dataFolder.listFiles((dir, name) -> name.endsWith(".yml"));
+        if (files == null) return out;
+        for (File file : files) {
+            try {
+                YamlConfiguration pdata = YamlConfiguration.loadConfiguration(file);
+                StorageProvider.collectKnownPlayer(out, pdata.getString("uuid"), pdata.getString("name"));
+            } catch (Exception ignored) {
+                // unreadable file: skip, it is only a suggestion source
+            }
+        }
+        return out;
+    }
+
+    @Override
     public java.util.Map<UUID, Double> getAllBalances(String currency) {
         synchronized (getBankLock("all-balances")) {
             java.util.Map<UUID, Double> map = new java.util.HashMap<>();

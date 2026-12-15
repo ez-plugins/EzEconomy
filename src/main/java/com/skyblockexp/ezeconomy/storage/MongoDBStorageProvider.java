@@ -419,6 +419,23 @@ public class MongoDBStorageProvider implements StorageProvider {
     }
 
     @Override
+    public Map<UUID, String> getKnownPlayers() {
+        Map<UUID, String> out = new HashMap<>();
+        synchronized (lock) {
+            try {
+                if (balances == null) return out;
+                for (Document doc : balances.find(new Document("name", new Document("$ne", null)))
+                        .projection(new Document("uuid", 1).append("name", 1))) {
+                    StorageProvider.collectKnownPlayer(out, doc.getString("uuid"), doc.getString("name"));
+                }
+            } catch (Exception e) {
+                plugin.getLogger().warning("[EzEconomy] MongoDB getKnownPlayers failed: " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    @Override
     public Map<UUID, Double> getAllBalances(String currency) {
         Map<UUID, Double> map = new HashMap<>();
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();

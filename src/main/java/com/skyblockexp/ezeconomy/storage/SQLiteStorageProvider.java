@@ -341,6 +341,22 @@ public class SQLiteStorageProvider implements StorageProvider {
     }
 
     @Override
+    public Map<UUID, String> getKnownPlayers() {
+        Map<UUID, String> out = new HashMap<>();
+        synchronized (lock) {
+            try {
+                if (playerRepo == null) return out;
+                for (PlayerModel pm : playerRepo.query(PlayerModel.queryBuilder().build())) {
+                    StorageProvider.collectKnownPlayer(out, pm.getId(), pm.getName());
+                }
+            } catch (StorageException e) {
+                plugin.getLogger().warning("[EzEconomy] SQLite getKnownPlayers failed: " + e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    @Override
     public boolean playerExists(UUID uuid) {
         synchronized (lock) {
             try {
