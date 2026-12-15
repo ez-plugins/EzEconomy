@@ -9,9 +9,17 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ### Added
 
+- `PlayerPayPlayerEvent#setFee` / `setFeeRecipient` / `getCurrency`, so plugins can add a fee or tax to player payments ([#211](https://github.com/ez-plugins/EzEconomy/issues/211)).
+- A `PostTransactionEvent` of type `PAY` after every successful player payment, with `getCurrency`, `getFee` and `getFeeRecipient`.
+
 ### Changed
 
+- `/pay *` and `/payall` now fire `PlayerPayPlayerEvent` for each recipient, so listeners can cancel or charge them.
+
 ### Fixed
+
+- `/pay confirm` for a `/pay *` payment now pays all recipients instead of looking for a player named `*`.
+- `/pay *` no longer leaves earlier recipients paid while refunding the payer when a later recipient's currency cannot be converted.
 
 ### Removed
 
