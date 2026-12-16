@@ -102,7 +102,7 @@ public class MySQLBalanceDao {
 
         try (Connection conn = activePool.getConnection();
              PreparedStatement upsert = conn.prepareStatement(
-                     "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)"
+                     "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = ROUND(balance + VALUES(balance), 10)"
              );
              PreparedStatement select = conn.prepareStatement("SELECT balance FROM " + table + " WHERE id = ?")) {
             upsert.setString(1, id);
@@ -130,7 +130,7 @@ public class MySQLBalanceDao {
         String id = BalanceModel.idFor(uuid, currency);
         Object keyLock = lockManager.lockFor(id);
         synchronized (keyLock) {
-            String upsertSql = "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)";
+            String upsertSql = "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = ROUND(balance + VALUES(balance), 10)";
             String selectSql = "SELECT balance FROM " + table + " WHERE id = ?";
             try {
                 if (balanceBackgroundPersistence != null && !balanceBackgroundPersistence.flushIdSyncStrict(id)) {
@@ -181,7 +181,7 @@ public class MySQLBalanceDao {
 
         try (Connection conn = activePool.getConnection();
              PreparedStatement withdraw = conn.prepareStatement(
-                     "UPDATE " + table + " SET balance = balance - ? WHERE id = ? AND balance >= ?"
+                     "UPDATE " + table + " SET balance = ROUND(balance - ?, 10) WHERE id = ? AND balance >= ?"
              );
              PreparedStatement select = conn.prepareStatement("SELECT balance FROM " + table + " WHERE id = ?")) {
             withdraw.setDouble(1, amount);
@@ -209,7 +209,7 @@ public class MySQLBalanceDao {
         String id = BalanceModel.idFor(uuid, currency);
         Object keyLock = lockManager.lockFor(id);
         synchronized (keyLock) {
-            String withdrawSql = "UPDATE " + table + " SET balance = balance - ? WHERE id = ? AND balance >= ?";
+            String withdrawSql = "UPDATE " + table + " SET balance = ROUND(balance - ?, 10) WHERE id = ? AND balance >= ?";
             String selectSql = "SELECT balance FROM " + table + " WHERE id = ?";
             try {
                 if (balanceBackgroundPersistence != null && !balanceBackgroundPersistence.flushIdSyncStrict(id)) {

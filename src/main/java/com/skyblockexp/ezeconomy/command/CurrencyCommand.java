@@ -111,8 +111,19 @@ public class CurrencyCommand implements CommandExecutor {
 				return true;
 			}
 
-			// Deposit converted amount to target currency
-			storage.deposit(player.getUniqueId(), to, res.converted.doubleValue());
+			// Deposit converted amount to target currency, giving the source back if that fails
+			boolean credited;
+			try {
+				credited = storage.depositAndGetBalance(player.getUniqueId(), to, res.converted.doubleValue()).isSuccess();
+			} catch (RuntimeException e) {
+				plugin.getLogger().warning("Currency conversion deposit threw: " + e);
+				credited = false;
+			}
+			if (!credited) {
+				storage.deposit(player.getUniqueId(), from, usedSource.doubleValue());
+				MessageUtils.send(sender, plugin, "payment_cancelled");
+				return true;
+			}
 
 			// Log both sides of the conversion as transactions
 			long now = System.currentTimeMillis();

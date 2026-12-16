@@ -178,7 +178,7 @@ public class MySQLBalanceBackgroundPersistenceService {
 
     private boolean persistRecordsStrict(List<FlushRecord> batch, boolean requeueOnFailure) {
         if (batch == null || batch.isEmpty()) return true;
-        String sql = "INSERT INTO " + tableName + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)";
+        String sql = "INSERT INTO " + tableName + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = ROUND(balance + VALUES(balance), 10)";
         if (pool == null) {
             plugin.getLogger().warning("[EzEconomy] MySQL balance background persist attempted without pool");
             if (requeueOnFailure) {

@@ -735,11 +735,11 @@ public class MySQLStorageProvider implements StorageProvider {
         if (psDepositUpsert == null || psDepositUpsert.isClosed()) {
             psDepositUpsert = connection.prepareStatement(
                     "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) "
-                            + "ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)");
+                            + "ON DUPLICATE KEY UPDATE balance = ROUND(balance + VALUES(balance), 10)");
         }
         if (psWithdrawIfEnough == null || psWithdrawIfEnough.isClosed()) {
             psWithdrawIfEnough = connection.prepareStatement(
-                    "UPDATE " + table + " SET balance = balance - ? WHERE id = ? AND balance >= ?");
+                    "UPDATE " + table + " SET balance = ROUND(balance - ?, 10) WHERE id = ? AND balance >= ?");
         }
         if (psSelectBalanceById == null || psSelectBalanceById.isClosed()) {
             psSelectBalanceById = connection.prepareStatement(
@@ -934,9 +934,9 @@ public class MySQLStorageProvider implements StorageProvider {
                         if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return false;
                         if (current < amount) return false;
 
-                        bankRepo.save(BankModel.create(name, currency, current - amount));
-                        putCached(bankBalanceCacheKey(name, currency), current - amount);
-                        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(current - amount)));
+                        bankRepo.save(BankModel.create(name, currency, com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount)));
+                        putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount));
+                        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount))));
                         return true;
                     } catch (StorageException e) {
                         plugin.getLogger().severe("[EzEconomy] MySQL tryWithdrawBank failed: " + e.getMessage());
@@ -963,10 +963,10 @@ public class MySQLStorageProvider implements StorageProvider {
                 }
                 if (current < amount) return false;
 
-                bankRepo.save(BankModel.create(name, currency, current - amount));
-                putCached(bankBalanceCacheKey(name, currency), current - amount);
+                bankRepo.save(BankModel.create(name, currency, com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount)));
+                putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount));
                 if (bankingEnabled) {
-                    EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(current - amount)));
+                    EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount))));
                 }
                 return true;
             } catch (StorageException e) {
@@ -993,10 +993,10 @@ public class MySQLStorageProvider implements StorageProvider {
                         BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT);
                         if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return;
 
-                        bankRepo.save(BankModel.create(name, currency, before + amount));
-                        putCached(bankBalanceCacheKey(name, currency), before + amount);
+                        bankRepo.save(BankModel.create(name, currency, com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount)));
+                        putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount));
 
-                        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(before + amount)));
+                        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount))));
                         return;
                     } catch (StorageException e) {
                         plugin.getLogger().severe("[EzEconomy] MySQL depositBank failed: " + e.getMessage());
@@ -1021,11 +1021,11 @@ public class MySQLStorageProvider implements StorageProvider {
                     if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return;
                 }
 
-                bankRepo.save(BankModel.create(name, currency, before + amount));
-                putCached(bankBalanceCacheKey(name, currency), before + amount);
+                bankRepo.save(BankModel.create(name, currency, com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount)));
+                putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount));
 
                 if (bankingEnabled) {
-                    EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(before + amount)));
+                    EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount))));
                 }
             } catch (StorageException e) {
                 plugin.getLogger().severe("[EzEconomy] MySQL depositBank failed: " + e.getMessage());
@@ -1044,7 +1044,7 @@ public class MySQLStorageProvider implements StorageProvider {
             String id = BankModel.idFor(name, currency);
             String cacheKey = bankBalanceCacheKey(name, currency);
             try (Connection conn = hotPathDataSource.getConnection();
-                 PreparedStatement update = conn.prepareStatement("UPDATE banks SET balance = balance + ? WHERE id = ?");
+                 PreparedStatement update = conn.prepareStatement("UPDATE banks SET balance = ROUND(balance + ?, 10) WHERE id = ?");
                  PreparedStatement select = conn.prepareStatement("SELECT balance FROM banks WHERE id = ?")) {
                 update.setDouble(1, amount);
                 update.setString(2, id);
@@ -1072,7 +1072,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     ensureBankTables();
                     java.util.Optional<BankModel> bankOpt = bankRepo.find(BankModel.idFor(name, currency));
                     if (!bankOpt.isPresent()) return EconomyMutationResult.failure(0.0, "Bank does not exist");
-                    double updated = bankOpt.get().getBalance() + amount;
+                    double updated = com.skyblockexp.ezeconomy.util.DecimalMath.add(bankOpt.get().getBalance(), amount);
                     bankRepo.save(BankModel.create(name, currency, updated));
                     putCached(cacheKey, updated);
                     return EconomyMutationResult.success(updated);
@@ -1089,7 +1089,7 @@ public class MySQLStorageProvider implements StorageProvider {
                 ensureBankTables();
                 java.util.Optional<BankModel> bankOpt = bankRepo.find(BankModel.idFor(name, currency));
                 if (!bankOpt.isPresent()) return EconomyMutationResult.failure(0.0, "Bank does not exist");
-                double updated = bankOpt.get().getBalance() + amount;
+                double updated = com.skyblockexp.ezeconomy.util.DecimalMath.add(bankOpt.get().getBalance(), amount);
                 bankRepo.save(BankModel.create(name, currency, updated));
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);
@@ -1112,7 +1112,7 @@ public class MySQLStorageProvider implements StorageProvider {
             String cacheKey = bankBalanceCacheKey(name, currency);
             try (Connection conn = hotPathDataSource.getConnection();
                  PreparedStatement withdraw = conn.prepareStatement(
-                         "UPDATE banks SET balance = balance - ? WHERE id = ? AND balance >= ?");
+                         "UPDATE banks SET balance = ROUND(balance - ?, 10) WHERE id = ? AND balance >= ?");
                  PreparedStatement select = conn.prepareStatement("SELECT balance FROM banks WHERE id = ?")) {
                 withdraw.setDouble(1, amount);
                 withdraw.setString(2, id);
@@ -1144,7 +1144,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     if (!bankOpt.isPresent()) return EconomyMutationResult.failure(0.0, "Bank does not exist");
                     double current = bankOpt.get().getBalance();
                     if (current < amount) return EconomyMutationResult.failure(current, "Insufficient funds");
-                    double updated = current - amount;
+                    double updated = com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount);
                     bankRepo.save(BankModel.create(name, currency, updated));
                     putCached(cacheKey, updated);
                     return EconomyMutationResult.success(updated);
@@ -1163,7 +1163,7 @@ public class MySQLStorageProvider implements StorageProvider {
                 if (!bankOpt.isPresent()) return EconomyMutationResult.failure(0.0, "Bank does not exist");
                 double current = bankOpt.get().getBalance();
                 if (current < amount) return EconomyMutationResult.failure(current, "Insufficient funds");
-                double updated = current - amount;
+                double updated = com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount);
                 bankRepo.save(BankModel.create(name, currency, updated));
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);

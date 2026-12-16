@@ -40,7 +40,6 @@ import com.skyblockexp.ezeconomy.storage.jaloquent.model.TransactionModel;
 import com.skyblockexp.ezeconomy.cache.CacheManager;
 import com.skyblockexp.ezeconomy.cache.CacheProvider;
 import com.skyblockexp.ezeconomy.cache.ExpiringCache;
-import com.skyblockexp.ezeconomy.storage.sqlite.SQLiteBackgroundPersistenceService;
 
 /**
  * SQLite implementation of the StorageProvider interface for EzEconomy.
@@ -68,7 +67,6 @@ public class SQLiteStorageProvider implements StorageProvider {
     private PreparedStatement psDepositUpsert;
     private PreparedStatement psWithdrawIfEnough;
     private PreparedStatement psSelectBalanceById;
-    private SQLiteBackgroundPersistenceService backgroundPersistence;
 
     // --- Constructors ---
     /**
@@ -129,13 +127,6 @@ public class SQLiteStorageProvider implements StorageProvider {
                     + "created_at INTEGER DEFAULT (strftime('%s','now'))"
                     + ")", noParams);
             initRepositories();
-            // start background persistence for deposits (batched)
-            try {
-                int qsize = dbConfig.getInt("sqlite.background-queue-size", 10000);
-                int batchSize = dbConfig.getInt("sqlite.background-batch-size", 256);
-                long flushMs = dbConfig.getLong("sqlite.background-flush-ms", 100L);
-                backgroundPersistence = new SQLiteBackgroundPersistenceService(plugin, file.getAbsolutePath(), this.table, qsize, batchSize, flushMs);
-            } catch (Exception ignored) {}
         } catch (Exception e) {
             plugin.getLogger().severe("SQLite connection failed: " + e.getMessage());
             throw new RuntimeException("Failed to initialize SQLiteStorageProvider", e);
@@ -425,18 +416,6 @@ public class SQLiteStorageProvider implements StorageProvider {
         synchronized (lock) {
             try {
                 String id = BalanceModel.idFor(uuid, currency);
-                // If background persistence is enabled, enqueue the delta and update cache immediately.
-                if (backgroundPersistence != null) {
-                    // read base balance (prefer cache)
-                    Double cached = getCached(cacheKey);
-                    double base = cached != null ? cached.doubleValue() : balanceRepo.find(id).map(BalanceModel::getBalance).orElse(0.0);
-                    backgroundPersistence.submitBalanceDelta(id, uuid.toString(), currency, amount);
-                    double pending = backgroundPersistence.peekPendingSum(id);
-                    double updated = base + pending;
-                    putCached(cacheKey, updated);
-                    return EconomyMutationResult.success(updated);
-                }
-                // Fallback: synchronous update (legacy behavior)
                 ensureHotStatements();
                 psDepositUpsert.setString(1, id);
                 psDepositUpsert.setString(2, uuid.toString());
@@ -463,44 +442,6 @@ public class SQLiteStorageProvider implements StorageProvider {
         synchronized (lock) {
             try {
                 String id = BalanceModel.idFor(uuid, currency);
-                // Fast-path: if background persistence is available, attempt a
-                // non-blocking reserve by submitting a negative pending delta
-                // rather than flushing and performing a synchronous update.
-                if (backgroundPersistence != null) {
-                    Double cached = getCached(cacheKey);
-                    double pending = backgroundPersistence.peekPendingSum(id);
-                    try {
-                        if (cached != null) {
-                            double available = cached.doubleValue() + pending;
-                            if (available < amount) return EconomyMutationResult.failure(available, "Insufficient funds");
-                            backgroundPersistence.submitBalanceDelta(id, uuid.toString(), currency, -amount);
-                            double updated = available - amount;
-                            putCached(cacheKey, updated);
-                            return EconomyMutationResult.success(updated);
-                        }
-                    } catch (Throwable ignored) {
-                        // fall through to DB-assisted path
-                    }
-
-                    // No safe cache available: read stored balance and combine with pending
-                    try {
-                        double dbBal = balanceRepo.find(id).map(BalanceModel::getBalance).orElse(0.0);
-                        double available = dbBal + pending;
-                        if (available < amount) return EconomyMutationResult.failure(available, "Insufficient funds");
-                        backgroundPersistence.submitBalanceDelta(id, uuid.toString(), currency, -amount);
-                        double updated = available - amount;
-                        putCached(cacheKey, updated);
-                        return EconomyMutationResult.success(updated);
-                    } catch (StorageException se) {
-                        plugin.getLogger().severe("[EzEconomy] SQLite withdraw fast-path failed (db read): " + se.getMessage());
-                        // fall through to legacy flush-and-update path
-                    }
-                }
-
-                // Legacy safe path: flush pending deposits and perform atomic update
-                try {
-                    if (backgroundPersistence != null) backgroundPersistence.flushIdSync(id);
-                } catch (Exception ignored) {}
                 ensureHotStatements();
                 psWithdrawIfEnough.setDouble(1, amount);
                 psWithdrawIfEnough.setString(2, id);
@@ -628,7 +569,6 @@ public class SQLiteStorageProvider implements StorageProvider {
     @Override
     public void shutdown() {
         closeHotStatements();
-        try { if (backgroundPersistence != null) backgroundPersistence.shutdown(); } catch (Exception ignored) {}
         try { if (connection != null) connection.close(); } catch (SQLException ignored) {}
     }
 
@@ -636,11 +576,11 @@ public class SQLiteStorageProvider implements StorageProvider {
         if (psDepositUpsert == null || psDepositUpsert.isClosed()) {
             psDepositUpsert = connection.prepareStatement(
                     "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) "
-                            + "ON CONFLICT(id) DO UPDATE SET balance = balance + excluded.balance");
+                            + "ON CONFLICT(id) DO UPDATE SET balance = ROUND(balance + excluded.balance, 10)");
         }
         if (psWithdrawIfEnough == null || psWithdrawIfEnough.isClosed()) {
             psWithdrawIfEnough = connection.prepareStatement(
-                    "UPDATE " + table + " SET balance = balance - ? WHERE id = ? AND balance >= ?");
+                    "UPDATE " + table + " SET balance = ROUND(balance - ?, 10) WHERE id = ? AND balance >= ?");
         }
         if (psSelectBalanceById == null || psSelectBalanceById.isClosed()) {
             psSelectBalanceById = connection.prepareStatement(
@@ -806,9 +746,9 @@ public class SQLiteStorageProvider implements StorageProvider {
                         BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW);
                         if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return false;
                         if (current < amount) return false;
-                        bankRepo.save(BankModel.create(name, currency, current - amount));
-                        putCached(bankBalanceCacheKey(name, currency), current - amount);
-                        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(current - amount)));
+                        bankRepo.save(BankModel.create(name, currency, com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount)));
+                        putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount));
+                        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount))));
                         return true;
                     } catch (StorageException e) {
                         plugin.getLogger().severe("[EzEconomy] SQLite tryWithdrawBank failed: " + e.getMessage());
@@ -829,9 +769,9 @@ public class SQLiteStorageProvider implements StorageProvider {
                 BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW);
                 if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return false;
                 if (current < amount) return false;
-                bankRepo.save(BankModel.create(name, currency, current - amount));
-                putCached(bankBalanceCacheKey(name, currency), current - amount);
-                EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(current - amount)));
+                bankRepo.save(BankModel.create(name, currency, com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount)));
+                putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount));
+                EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount))));
                 return true;
             } catch (StorageException e) {
                 plugin.getLogger().severe("[EzEconomy] SQLite tryWithdrawBank failed: " + e.getMessage());
@@ -854,9 +794,9 @@ public class SQLiteStorageProvider implements StorageProvider {
                         double before = bankOpt.map(BankModel::getBalance).orElse(0.0);
                         BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT);
                         if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return;
-                        bankRepo.save(BankModel.create(name, currency, before + amount));
-                        putCached(bankBalanceCacheKey(name, currency), before + amount);
-                        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(before + amount)));
+                        bankRepo.save(BankModel.create(name, currency, com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount)));
+                        putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount));
+                        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount))));
                         return;
                     } catch (StorageException e) {
                         plugin.getLogger().severe("[EzEconomy] SQLite depositBank failed: " + e.getMessage());
@@ -875,9 +815,9 @@ public class SQLiteStorageProvider implements StorageProvider {
                 double before = bankOpt.map(BankModel::getBalance).orElse(0.0);
                 BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT);
                 if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return;
-                bankRepo.save(BankModel.create(name, currency, before + amount));
-                putCached(bankBalanceCacheKey(name, currency), before + amount);
-                EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(before + amount)));
+                bankRepo.save(BankModel.create(name, currency, com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount)));
+                putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount));
+                EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount))));
             } catch (StorageException e) {
                 plugin.getLogger().severe("[EzEconomy] SQLite depositBank failed: " + e.getMessage());
             }
@@ -901,7 +841,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 if (token != null) {
                     java.util.Optional<BankModel> bankOpt = bankRepo.find(BankModel.idFor(name, currency));
                     if (!bankOpt.isPresent()) return EconomyMutationResult.failure(0.0, "Bank does not exist");
-                    double updated = bankOpt.get().getBalance() + amount;
+                    double updated = com.skyblockexp.ezeconomy.util.DecimalMath.add(bankOpt.get().getBalance(), amount);
                     bankRepo.save(BankModel.create(name, currency, updated));
                     putCached(cacheKey, updated);
                     return EconomyMutationResult.success(updated);
@@ -917,7 +857,7 @@ public class SQLiteStorageProvider implements StorageProvider {
             try {
                 java.util.Optional<BankModel> bankOpt = bankRepo.find(BankModel.idFor(name, currency));
                 if (!bankOpt.isPresent()) return EconomyMutationResult.failure(0.0, "Bank does not exist");
-                double updated = bankOpt.get().getBalance() + amount;
+                double updated = com.skyblockexp.ezeconomy.util.DecimalMath.add(bankOpt.get().getBalance(), amount);
                 bankRepo.save(BankModel.create(name, currency, updated));
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);
@@ -947,7 +887,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     if (!bankOpt.isPresent()) return EconomyMutationResult.failure(0.0, "Bank does not exist");
                     double current = bankOpt.get().getBalance();
                     if (current < amount) return EconomyMutationResult.failure(current, "Insufficient funds");
-                    double updated = current - amount;
+                    double updated = com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount);
                     bankRepo.save(BankModel.create(name, currency, updated));
                     putCached(cacheKey, updated);
                     return EconomyMutationResult.success(updated);
@@ -965,7 +905,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 if (!bankOpt.isPresent()) return EconomyMutationResult.failure(0.0, "Bank does not exist");
                 double current = bankOpt.get().getBalance();
                 if (current < amount) return EconomyMutationResult.failure(current, "Insufficient funds");
-                double updated = current - amount;
+                double updated = com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount);
                 bankRepo.save(BankModel.create(name, currency, updated));
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);

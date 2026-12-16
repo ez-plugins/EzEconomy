@@ -112,7 +112,7 @@ class MySQLBalanceDaoConsistencyTest {
         PreparedStatement select = mock(PreparedStatement.class);
 
         when(pool.getConnection()).thenReturn(conn);
-        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("UPDATE balances SET balance = balance - ?"))).thenReturn(withdraw);
+        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("UPDATE balances SET balance = ROUND(balance - ?"))).thenReturn(withdraw);
         when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("SELECT balance FROM balances"))).thenReturn(select);
         when(withdraw.executeUpdate()).thenThrow(new SQLException("Communications link failure", "08S01"));
 
@@ -149,7 +149,7 @@ class MySQLBalanceDaoConsistencyTest {
         ResultSet rs = mock(ResultSet.class);
 
         when(pool.getConnection()).thenReturn(conn);
-        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("UPDATE balances SET balance = balance - ?"))).thenReturn(withdraw);
+        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("UPDATE balances SET balance = ROUND(balance - ?"))).thenReturn(withdraw);
         when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("SELECT balance FROM balances"))).thenReturn(select);
         when(withdraw.executeUpdate()).thenReturn(0);
         when(select.executeQuery()).thenReturn(rs);

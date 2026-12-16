@@ -182,8 +182,13 @@ public final class PayAllExecutor {
     /** Returns the recipient's balance after the credit, or null if the credit failed. */
     private static Double creditRecipient(EzEconomyPlugin plugin, StorageProvider storage, Economy vault, Payment payment) {
         if (vault == null) {
-            EconomyMutationResult result = storage.depositAndGetBalance(payment.recipient, payment.creditCurrency, payment.creditAmount);
-            return result.isSuccess() ? result.getBalance() : null;
+            try {
+                EconomyMutationResult result = storage.depositAndGetBalance(payment.recipient, payment.creditCurrency, payment.creditAmount);
+                return result.isSuccess() ? result.getBalance() : null;
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("PayAllExecutor: deposit threw: " + e);
+                return null;
+            }
         }
         try {
             EconomyResponse response = vault.depositPlayer(Bukkit.getOfflinePlayer(payment.recipient), payment.creditAmount);

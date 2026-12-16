@@ -287,7 +287,7 @@ public class YMLStorageProvider implements StorageProvider {
                         if (!(balance >= amount)) {
                             return false;
                         }
-                        pdata.set("balances." + currency, balance - amount);
+                        pdata.set("balances." + currency, com.skyblockexp.ezeconomy.util.DecimalMath.subtract(balance, amount));
                         savePlayerData(uuid, pdata);
                         return true;
                     }
@@ -305,7 +305,7 @@ public class YMLStorageProvider implements StorageProvider {
                 if (!(balance >= amount)) {
                     return false;
                 }
-                pdata.set("balances." + currency, balance - amount);
+                pdata.set("balances." + currency, com.skyblockexp.ezeconomy.util.DecimalMath.subtract(balance, amount));
                 savePlayerData(uuid, pdata);
                 return true;
             } catch (Exception e) {
@@ -326,7 +326,7 @@ public class YMLStorageProvider implements StorageProvider {
                     synchronized (fileLock) {
                         YamlConfiguration pdata = loadPlayerData(uuid);
                         double balance = pdata.getDouble("balances." + currency, 0.0);
-                        pdata.set("balances." + currency, balance + amount);
+                        pdata.set("balances." + currency, com.skyblockexp.ezeconomy.util.DecimalMath.add(balance, amount));
                         savePlayerData(uuid, pdata);
                         return;
                     }
@@ -341,7 +341,7 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 YamlConfiguration pdata = loadPlayerData(uuid);
                 double balance = pdata.getDouble("balances." + currency, 0.0);
-                pdata.set("balances." + currency, balance + amount);
+                pdata.set("balances." + currency, com.skyblockexp.ezeconomy.util.DecimalMath.add(balance, amount));
                 savePlayerData(uuid, pdata);
             } catch (Exception e) {
                 System.err.println("[EzEconomy] Failed to deposit balance for " + uuid + " (" + currency + "): " + e.getMessage());
@@ -684,7 +684,7 @@ public class YMLStorageProvider implements StorageProvider {
                 if (pdata == null) return false;
                 before = pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
                 if (type == TransactionType.BANK_WITHDRAW && !(before >= amount)) return false;
-                after = type == TransactionType.BANK_WITHDRAW ? before - amount : before + amount;
+                after = type == TransactionType.BANK_WITHDRAW ? com.skyblockexp.ezeconomy.util.DecimalMath.subtract(before, amount) : com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount);
                 pdata.set("banks." + name + ".balances." + currency, after);
                 saveBankData(name, pdata);
             }

@@ -297,7 +297,13 @@ public class PaymentExecutor {
             return null;
         }
         debug(plugin, "PaymentExecutor: depositing " + creditAmount + " " + recipientCurrency + " to " + toUuid);
-        EconomyMutationResult credit = storage.depositAndGetBalance(toUuid, recipientCurrency, creditAmount);
+        EconomyMutationResult credit;
+        try {
+            credit = storage.depositAndGetBalance(toUuid, recipientCurrency, creditAmount);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("PaymentExecutor: deposit threw: " + e);
+            credit = EconomyMutationResult.failure(0.0, "Storage failure");
+        }
         if (!credit.isSuccess()) {
             storage.deposit(fromUuid, currency, debitAmount);
             MessageUtils.send(from, plugin, "payment_cancelled");
