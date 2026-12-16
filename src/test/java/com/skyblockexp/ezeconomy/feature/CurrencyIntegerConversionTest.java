@@ -23,7 +23,7 @@ public class CurrencyIntegerConversionTest {
         TestSupport.injectField(plugin, "storage", storage);
 
         plugin.loadMessageProvider();
-        plugin.registerCommands();
+        new com.skyblockexp.ezeconomy.bootstrap.component.CommandsComponent(plugin).start();
     }
 
     @AfterEach

@@ -67,6 +67,7 @@ public class MoneyFormatMessagingTest {
         TestSupport.injectField(plugin, "storage", storage);
 
         // configure a simple currency symbol and a pattern via legacy keys
+        plugin.getConfig().set("money-format.useCompact", false);
         plugin.getConfig().set("money-format.pattern", "¤#,##0.00");
         plugin.getConfig().set("money-format.currencySymbol", "EZ");
         plugin.getConfig().set("money-format.symbolPlacement", "prefix");

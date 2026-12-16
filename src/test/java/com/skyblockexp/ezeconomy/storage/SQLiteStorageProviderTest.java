@@ -4,7 +4,6 @@ import com.skyblockexp.ezeconomy.core.EzEconomyPlugin;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -16,14 +15,18 @@ class SQLiteStorageProviderTest {
     @Mock
     EzEconomyPlugin plugin;
 
-    @Mock
-    org.bukkit.configuration.file.YamlConfiguration dbConfig;
+    @org.junit.jupiter.api.BeforeEach
+    void startServer() {
+        org.mockbukkit.mockbukkit.MockBukkit.mock();
+    }
 
-    @InjectMocks
-    SQLiteStorageProvider provider;
+    @org.junit.jupiter.api.AfterEach
+    void stopServer() {
+        org.mockbukkit.mockbukkit.MockBukkit.unmock();
+    }
 
     @Test
-    void testSaveAndLoadPlayer_persistsBalances() {
+    void testSaveAndLoadPlayer_persistsBalances() throws java.io.IOException {
         try {
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException e) {
@@ -33,6 +36,8 @@ class SQLiteStorageProviderTest {
         java.nio.file.Path tempDir = java.nio.file.Files.createTempDirectory("sqlite-test");
         try {
             org.mockito.Mockito.when(plugin.getDataFolder()).thenReturn(tempDir.toFile());
+            org.mockito.Mockito.when(plugin.getServer()).thenReturn(org.bukkit.Bukkit.getServer());
+            org.mockito.Mockito.when(plugin.getConfig()).thenReturn(new org.bukkit.configuration.file.YamlConfiguration());
             org.bukkit.configuration.file.YamlConfiguration cfg = new org.bukkit.configuration.file.YamlConfiguration();
             cfg.set("sqlite.file", "test.db");
             SQLiteStorageProvider p = new SQLiteStorageProvider(plugin, cfg);

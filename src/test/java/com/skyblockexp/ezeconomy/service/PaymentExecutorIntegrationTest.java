@@ -1,7 +1,7 @@
 package com.skyblockexp.ezeconomy.service;
 
-import be.seeseemelk.mockbukkit.MockBukkit;
-import be.seeseemelk.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import com.skyblockexp.ezeconomy.core.EzEconomyPlugin;
 import com.skyblockexp.ezeconomy.api.storage.StorageProvider;
 import com.skyblockexp.ezeconomy.storage.TransferResult;
@@ -20,9 +20,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PaymentExecutorIntegrationTest {
 
+    private org.mockbukkit.mockbukkit.ServerMock server;
+
     @BeforeEach
     void setup() {
-        MockBukkit.mock();
+        server = MockBukkit.mock();
     }
 
     @AfterEach
@@ -33,6 +35,9 @@ class PaymentExecutorIntegrationTest {
     @Test
     void execute_simpleTransfer_callsStorageTransfer() {
         EzEconomyPlugin plugin = mock(EzEconomyPlugin.class);
+        when(plugin.getServer()).thenReturn(server);
+        when(plugin.getConfig()).thenReturn(new org.bukkit.configuration.file.YamlConfiguration());
+        when(plugin.getLogger()).thenReturn(java.util.logging.Logger.getLogger("test"));
         StorageProvider storage = mock(StorageProvider.class);
         when(plugin.getStorageOrWarn()).thenReturn(storage);
 
@@ -46,8 +51,8 @@ class PaymentExecutorIntegrationTest {
         when(pref.getPreferredCurrency(any())).thenReturn(null);
         when(plugin.getCurrencyPreferenceManager()).thenReturn(pref);
 
-        PlayerMock from = MockBukkit.createPlayer("alice");
-        PlayerMock to = MockBukkit.createPlayer("bob");
+        PlayerMock from = server.addPlayer("alice");
+        PlayerMock to = server.addPlayer("bob");
 
         when(storage.transfer(from.getUniqueId(), to.getUniqueId(), "dollar", 10.0)).thenReturn(TransferResult.success(0.0, 10.0));
 

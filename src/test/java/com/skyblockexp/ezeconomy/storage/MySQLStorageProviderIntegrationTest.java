@@ -9,20 +9,23 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+// Starts a real database container, which is slow and needs Docker: opt in explicitly.
+@org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "EZECONOMY_CONTAINER_TESTS", matches = "true")
 public class MySQLStorageProviderIntegrationTest {
 
     @Test
     void testSetAndGetBalance_withTestcontainers() throws Exception {
         try {
-            Class.forName("org.testcontainers.containers.MySQLContainer");
+            Class.forName("org.testcontainers.mysql.MySQLContainer");
         } catch (ClassNotFoundException e) {
             Assumptions.assumeTrue(false, "Testcontainers not on classpath; skipping integration test");
             return;
         }
 
         // Use reflection to avoid compile-time dependency if Testcontainers is absent
-        org.testcontainers.containers.MySQLContainer<?> mysql = new org.testcontainers.containers.MySQLContainer<>("mysql:8.0")
+        org.testcontainers.mysql.MySQLContainer mysql = new org.testcontainers.mysql.MySQLContainer("mysql:8.0")
                 .withDatabaseName("testdb")
                 .withUsername("test")
                 .withPassword("test");
@@ -36,6 +39,8 @@ public class MySQLStorageProviderIntegrationTest {
 
         try {
             EzEconomyPlugin plugin = mock(EzEconomyPlugin.class);
+            when(plugin.getConfig()).thenReturn(new org.bukkit.configuration.file.YamlConfiguration());
+            when(plugin.getLogger()).thenReturn(java.util.logging.Logger.getLogger("test"));
 
             YamlConfiguration cfg = new YamlConfiguration();
             cfg.set("mysql.host", mysql.getHost());

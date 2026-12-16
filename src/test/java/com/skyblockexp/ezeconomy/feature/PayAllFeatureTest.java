@@ -44,8 +44,9 @@ public class PayAllFeatureTest {
             org.bukkit.entity.Player alice = (org.bukkit.entity.Player) r1;
             org.bukkit.entity.Player bob = (org.bukkit.entity.Player) r2;
 
-            // Give necessary permission to run /pay
-            payer.setOp(true);
+            // A regular player who may pay everyone, without the bypass that ops get
+            payer.addAttachment(plugin, "ezeconomy.pay", true);
+            payer.addAttachment(plugin, "ezeconomy.payall", true);
 
             // Initialize balances: payer enough for 2 recipients
             storage.setBalance(payer.getUniqueId(), CURRENCY, 20.0);
@@ -75,6 +76,7 @@ public class PayAllFeatureTest {
             // Do not give withdraw permission but give payall bypass
             payer.setOp(false);
             payer.addAttachment(plugin, "ezeconomy.pay", true);
+            payer.addAttachment(plugin, "ezeconomy.payall", true);
             payer.addAttachment(plugin, "ezeconomy.payall.bypasswithdraw", true);
 
             // Payer balance zero
@@ -99,7 +101,8 @@ public class PayAllFeatureTest {
 
             Object s1 = server.getClass().getMethod("addPlayer", String.class).invoke(server, "payer_off");
             org.bukkit.entity.Player payer = (org.bukkit.entity.Player) s1;
-            payer.setOp(true);
+            payer.addAttachment(plugin, "ezeconomy.pay", true);
+            payer.addAttachment(plugin, "ezeconomy.payall", true);
 
             // create an offline UUID (not added to server)
             java.util.UUID offlineUuid = java.util.UUID.randomUUID();

@@ -210,6 +210,7 @@ class MySQLBalanceDaoConsistencyTest {
                 (k, v) -> { },
                 () -> true,
                 null,
+                null,
                 () -> {
                     refreshCalls.incrementAndGet();
                     return refreshedFallback;

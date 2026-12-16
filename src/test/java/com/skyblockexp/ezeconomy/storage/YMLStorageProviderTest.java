@@ -3,7 +3,6 @@ package com.skyblockexp.ezeconomy.storage;
 import com.skyblockexp.ezeconomy.core.EzEconomyPlugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -18,8 +17,15 @@ class YMLStorageProviderTest {
     @Mock
     EzEconomyPlugin plugin;
 
-    @InjectMocks
-    YMLStorageProvider provider;
+    @org.junit.jupiter.api.BeforeEach
+    void startServer() {
+        org.mockbukkit.mockbukkit.MockBukkit.mock();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void stopServer() {
+        org.mockbukkit.mockbukkit.MockBukkit.unmock();
+    }
 
     @Test
     void testSaveAndLoad_withTempFile() throws Exception {

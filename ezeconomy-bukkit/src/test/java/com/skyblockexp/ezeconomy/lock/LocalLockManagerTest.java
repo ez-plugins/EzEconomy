@@ -26,9 +26,11 @@ public class LocalLockManagerTest {
     void acquireFailsWhenLockHeld() throws InterruptedException {
         UUID id = UUID.randomUUID();
         // Lock the underlying lock in a separate thread to simulate another owner
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
         Thread holder = new Thread(() -> {
             ReentrantLock l = TransferLockManager.getLock(id);
             l.lock();
+            locked.countDown();
             try {
                 try { Thread.sleep(500); } catch (InterruptedException ignored) {}
             } finally {
@@ -36,8 +38,7 @@ public class LocalLockManagerTest {
             }
         });
         holder.start();
-        // give holder time to acquire
-        Thread.sleep(50);
+        locked.await();
 
         LocalLockManager lm = new LocalLockManager();
         String token = lm.acquire(id, 500, 50, 3);
@@ -49,9 +50,11 @@ public class LocalLockManagerTest {
     void acquireEventuallySucceedsAfterRelease() throws InterruptedException {
         UUID id = UUID.randomUUID();
         // Holder thread locks then releases after a short delay
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
         Thread holder = new Thread(() -> {
             ReentrantLock l = TransferLockManager.getLock(id);
             l.lock();
+            locked.countDown();
             try {
                 try { Thread.sleep(150); } catch (InterruptedException ignored) {}
             } finally {
@@ -59,7 +62,7 @@ public class LocalLockManagerTest {
             }
         });
         holder.start();
-        Thread.sleep(20); // ensure holder acquires before we attempt
+        locked.await();
 
         LocalLockManager lm = new LocalLockManager();
         String token = lm.acquire(id, 1000, 50, 50);
