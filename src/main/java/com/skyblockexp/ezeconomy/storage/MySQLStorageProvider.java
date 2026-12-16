@@ -1035,6 +1035,11 @@ public class MySQLStorageProvider implements StorageProvider {
 
     @Override
     public EconomyMutationResult depositBankAndGetBalance(String name, String currency, double amount) {
+        return BankEventGuard.apply(plugin, name, amount, com.skyblockexp.ezeconomy.api.events.TransactionType.BANK_DEPOSIT,
+                () -> depositBankUnchecked(name, currency, amount));
+    }
+
+    private EconomyMutationResult depositBankUnchecked(String name, String currency, double amount) {
         if (hasHotPathPool()) {
             String id = BankModel.idFor(name, currency);
             String cacheKey = bankBalanceCacheKey(name, currency);
@@ -1097,6 +1102,11 @@ public class MySQLStorageProvider implements StorageProvider {
 
     @Override
     public EconomyMutationResult withdrawBankAndGetBalance(String name, String currency, double amount) {
+        return BankEventGuard.apply(plugin, name, amount, com.skyblockexp.ezeconomy.api.events.TransactionType.BANK_WITHDRAW,
+                () -> withdrawBankUnchecked(name, currency, amount));
+    }
+
+    private EconomyMutationResult withdrawBankUnchecked(String name, String currency, double amount) {
         if (hasHotPathPool()) {
             String id = BankModel.idFor(name, currency);
             String cacheKey = bankBalanceCacheKey(name, currency);

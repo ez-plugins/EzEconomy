@@ -886,6 +886,11 @@ public class SQLiteStorageProvider implements StorageProvider {
 
     @Override
     public EconomyMutationResult depositBankAndGetBalance(String name, String currency, double amount) {
+        return BankEventGuard.apply(plugin, name, amount, com.skyblockexp.ezeconomy.api.events.TransactionType.BANK_DEPOSIT,
+                () -> depositBankUnchecked(name, currency, amount));
+    }
+
+    private EconomyMutationResult depositBankUnchecked(String name, String currency, double amount) {
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
         UUID bankId = UUID.nameUUIDFromBytes(name.getBytes());
         String cacheKey = bankBalanceCacheKey(name, currency);
@@ -925,6 +930,11 @@ public class SQLiteStorageProvider implements StorageProvider {
 
     @Override
     public EconomyMutationResult withdrawBankAndGetBalance(String name, String currency, double amount) {
+        return BankEventGuard.apply(plugin, name, amount, com.skyblockexp.ezeconomy.api.events.TransactionType.BANK_WITHDRAW,
+                () -> withdrawBankUnchecked(name, currency, amount));
+    }
+
+    private EconomyMutationResult withdrawBankUnchecked(String name, String currency, double amount) {
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
         UUID bankId = UUID.nameUUIDFromBytes(name.getBytes());
         String cacheKey = bankBalanceCacheKey(name, currency);
