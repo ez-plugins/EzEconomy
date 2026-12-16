@@ -12,13 +12,17 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 - `/bank withdraw` now requires being an owner or member of the bank (or `ezeconomy.bank.admin`). Before, any player could empty any bank.
 - `/bank deposit` and `/bank withdraw` reject unparseable amounts. Before, they could set a balance to `NaN`, which could then be spent without limit.
 - Negative custom amounts in the pay GUI are rejected, as are negative or `NaN` amounts in payments, storage transfers and the Vault methods.
-- Currency conversion always rounds down, and the shipped `euro -> gem` rate is now `0.01`. Both allowed converting back and forth for profit. Existing `config.yml` files keep their old rate.
+- Currency conversion always rounds down, and the shipped `euro -> gem` rate is now `0.01`. Both allowed converting back and forth for profit. See below for existing `config.yml` files.
 - The BungeeCord and Velocity plugins drop `ezeconomy:*` messages sent by players. Update the proxy jar too.
 - `/bank addmember` and `removemember` are limited to the bank's owner (or `ezeconomy.bank.admin`).
 - The `/bank deposit <amount>` shorthand no longer pays into another player's bank that carries your name.
 - Player-renamed chests are no longer treated as plugin menus, and the confirm button checks the pay permission.
 - SQLite no longer duplicates money: deposits still waiting to be written were counted twice. The batched writer is removed.
-- YML storage no longer loses money when wallet and bank writes happen at the same time.
+- YML storage no longer loses money when wallet and bank writes happen at the same time. It now locks per file, replaces files atomically and remembers which file holds a bank.
+- MySQL no longer repeats a deposit or withdrawal that already ran when the connection drops right after it.
+- Bank interest is added to the balance instead of writing back a balance read earlier.
+- On start, SQLite resets negative or empty balances to 0 and logs each old value.
+- On start, the old `euro -> gem` rate `0.012` in `config.yml` is changed to `0.01`.
 - Bank deposits and withdrawals on SQLite and MySQL fire the bank events again, so other plugins can cancel them.
 
 ### Added
@@ -36,6 +40,7 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ### Fixed
 
+- Commands run right after a Vault change now wait for a background write that is still in progress.
 - Balance arithmetic is exact for decimal amounts, so 0.30 minus 0.10 leaves a spendable 0.20 (not MongoDB).
 - A currency conversion or payment whose credit throws now returns the money.
 - `/ezeconomy cleanup` on YML looks in the data folder and keeps files that hold banks.

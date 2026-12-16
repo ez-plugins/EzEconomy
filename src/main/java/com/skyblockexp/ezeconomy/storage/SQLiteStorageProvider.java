@@ -127,9 +127,33 @@ public class SQLiteStorageProvider implements StorageProvider {
                     + "created_at INTEGER DEFAULT (strftime('%s','now'))"
                     + ")", noParams);
             initRepositories();
+            repairInvalidBalances();
         } catch (Exception e) {
             plugin.getLogger().severe("SQLite connection failed: " + e.getMessage());
             throw new RuntimeException("Failed to initialize SQLiteStorageProvider", e);
+        }
+    }
+
+    /**
+     * A balance can't legitimately be negative or missing. Earlier versions could leave both: spending
+     * duplicated money, or a NaN amount that SQLite stores as NULL. Each old value is logged.
+     */
+    private void repairInvalidBalances() throws java.sql.SQLException {
+        for (String name : new String[] {table, "banks"}) {
+            String invalid = " WHERE balance IS NULL OR balance < 0";
+            int found = 0;
+            try (java.sql.Statement st = connection.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT id, balance FROM " + name + invalid)) {
+                while (rs.next()) {
+                    found++;
+                    plugin.getLogger().warning("[EzEconomy] Resetting invalid balance to 0 in " + name + ": "
+                            + rs.getString(1) + " was " + rs.getString(2));
+                }
+            }
+            if (found == 0) continue;
+            try (java.sql.Statement st = connection.createStatement()) {
+                st.executeUpdate("UPDATE " + name + " SET balance = 0" + invalid);
+            }
         }
     }
 

@@ -569,8 +569,13 @@ public class VaultEconomyImpl implements Economy {
     private void flushPlayerBalanceWrite(String key) {
         // Held during the write, so a reader never sees the change twice or not at all.
         synchronized (getFastBalanceLock(key)) {
-            PendingPlayerBalanceWrite write = pendingPlayerWrites.remove(key);
-            if (write == null || write.delta.signum() == 0) {
+            // Removed only after the write, so flushPendingWrites() also waits for one in progress.
+            PendingPlayerBalanceWrite write = pendingPlayerWrites.get(key);
+            if (write == null) {
+                return;
+            }
+            if (write.delta.signum() == 0) {
+                pendingPlayerWrites.remove(key);
                 return;
             }
             try {
@@ -583,6 +588,7 @@ public class VaultEconomyImpl implements Economy {
             } catch (Throwable t) {
                 logFlushFailure(write, t.getMessage());
             }
+            pendingPlayerWrites.remove(key);
         }
     }
 
