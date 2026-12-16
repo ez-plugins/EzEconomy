@@ -100,11 +100,10 @@ These require `ezeconomy.admin`:
 | --- | --- |
 | `/ezeconomy reload` | Reloads `config.yml` and message files without a server restart. |
 | `/ezeconomy reload messages` | Reloads only the message/language file. |
-| `/ezeconomy cleanup` | Removes orphaned player data (accounts with no balance in any currency). Run periodically on large servers. |
+| `/ezeconomy cleanup` | Lists data for players the server does not know; `/ezeconomy cleanup confirm` deletes it. |
 | `/ezeconomy daily reset` | Resets all daily reward counters for all players. |
 | `/ezeconomy database info` | Shows the active storage backend and connection details. |
-| `/ezeconomy database test` | Tests the live database connection — useful after config changes. |
-| `/ezeconomy database reset` | **Dangerous.** Drops and recreates all tables. Only use on a fresh install or with a verified backup. |
+| `/ezeconomy database` | Shows the storage type and connection status — useful after config changes. |
 
 ---
 
@@ -126,13 +125,13 @@ These require `ezeconomy.admin`:
 
 ### Economy plugin reloaded but balances look wrong
 
-1. Run `/ezeconomy database test` — confirm the connection is live.
+1. Run `/ezeconomy database` — confirm the connection is live.
 2. Run `/ezeconomy reload` to re-read config.
 3. If nothing resolves it, check `plugins/EzEconomy/logs/` (if enabled) or server logs for errors.
 
 ### Database connection error after config change
 
-1. Run `/ezeconomy database test` to see the error in console.
+1. Run `/ezeconomy database` to check the connection status, and check the console for errors.
 2. Double-check credentials in the relevant config file (e.g., `config-mysql.yml`).
 3. Reload with `/ezeconomy reload` after correcting the file.
 
@@ -141,7 +140,7 @@ These require `ezeconomy.admin`:
 ## Performance & Maintenance Tips
 
 - Run `/ezeconomy cleanup` periodically (e.g., weekly) to remove stale accounts and keep the database lean.
-- Schedule **regular backups** before any `database reset` or mass economy event. See [Storage Backends → Backups](database#backups).
+- Schedule **regular backups** before any cleanup or mass economy event. See [Storage Backends → Backups](database#backups).
 - Avoid running `/eco set` on large numbers of players in quick succession — prefer a script or import if bulk-adjusting balances.
 - On networks with Redis or BungeeCord locking, coordinate `/ezeconomy reload` across all backend servers to avoid cache inconsistencies.
 

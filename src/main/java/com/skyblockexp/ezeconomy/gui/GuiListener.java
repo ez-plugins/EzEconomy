@@ -51,6 +51,8 @@ public class GuiListener implements Listener {
 
         boolean ok = holderId != null || title.startsWith("EzEconomy") || title.equals(menuTitle) || title.equals(payTitle) || title.equals(historyTitle) || title.equals(balanceTitle) || title.equals(confirmPayTitle) || title.startsWith(payToPrefix) || title.equals(rawMenu) || title.equals(rawPay) || title.equals(rawHistory) || title.equals(rawBalance) || title.equals(rawConfirm) || title.startsWith(rawPayToPrefix);
         if (!ok) return;
+        // A title alone proves nothing: players can rename chests. Plugin menus carry our holder.
+        if (holderId == null && topHolder != null) return;
         e.setCancelled(true);
         ItemStack item = e.getCurrentItem();
         if (item == null || !item.hasItemMeta()) return;
@@ -210,6 +212,10 @@ public class GuiListener implements Listener {
                     player.sendMessage(ChatColor.RED + "No pending payment found.");
                 } else {
                     player.closeInventory();
+                    if (!(player.hasPermission("ezeconomy.user.pay") || player.hasPermission("ezeconomy.pay"))) {
+                        com.skyblockexp.ezeconomy.util.MessageUtils.send(player, plugin, "no_permission");
+                        return;
+                    }
                     java.math.BigDecimal bd = pt.getAmount().getAmount();
                     com.skyblockexp.ezeconomy.service.PaymentExecutor.execute(plugin, player, pt.getToName(), bd, pt.getCurrency());
                 }
@@ -221,6 +227,16 @@ public class GuiListener implements Listener {
         }
     }
 
+    /** Dragging into a menu would leave the items behind in an inventory that is thrown away. */
+    @EventHandler
+    public void onInventoryDrag(org.bukkit.event.inventory.InventoryDragEvent e) {
+        org.bukkit.inventory.Inventory top = e.getView().getTopInventory();
+        if (!(top.getHolder() instanceof GuiInventoryHolder)) return;
+        if (e.getRawSlots().stream().anyMatch(slot -> slot < top.getSize())) {
+            e.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void onPlayerChat(AsyncPlayerChatEvent e) {
         UUID uuid = e.getPlayer().getUniqueId();
@@ -228,8 +244,10 @@ public class GuiListener implements Listener {
         e.setCancelled(true);
         String msg = e.getMessage().trim();
         // parse amount (supports suffixes like 1k, 2.5m via NumberUtil)
-        var parsedMoney = com.skyblockexp.ezeconomy.util.NumberUtil.parseMoney(msg, plugin.getDefaultCurrency());
-        if (parsedMoney == null) {
+        String chosen = plugin.getPayFlowManager().getCurrency(uuid);
+        String currency = chosen == null ? plugin.getDefaultCurrency() : chosen;
+        var parsedMoney = com.skyblockexp.ezeconomy.util.NumberUtil.parseMoney(msg, currency);
+        if (parsedMoney == null || parsedMoney.getAmount().signum() <= 0) {
             e.getPlayer().sendMessage(ChatColor.RED + "Invalid number. Please enter a valid amount.");
             return;
         }
@@ -243,7 +261,7 @@ public class GuiListener implements Listener {
         // create pending transfer and open confirm GUI on main thread
         int timeoutSeconds = plugin.getConfig().getInt("pay.confirmation.timeout_seconds", 30);
         long expiresAt = System.currentTimeMillis() + (timeoutSeconds * 1000L);
-        plugin.getPayFlowManager().createPendingTransfer(uuid, target, targetName, parsedMoney, plugin.getDefaultCurrency(), expiresAt);
+        plugin.getPayFlowManager().createPendingTransfer(uuid, target, targetName, parsedMoney, currency, expiresAt);
         PlatformScheduler.runTask(plugin, () -> PayConfirmGui.open(plugin, e.getPlayer(), targetName, parsedMoney.getAmount().toPlainString(), parsedMoney.getCurrencyId()));
         PlatformScheduler.runTaskLater(plugin, () -> plugin.getPayFlowManager().removeIfExpired(uuid), timeoutSeconds * 20L);
     }

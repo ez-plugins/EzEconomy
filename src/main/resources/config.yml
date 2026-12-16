@@ -75,7 +75,7 @@ multi-currency:
       gem: 0.01
     euro:
       dollar: 1.05
-      gem: 0.012
+      gem: 0.01
     gem:
       dollar: 100
       euro: 80
@@ -133,6 +133,11 @@ performance:
     balance-background-flush-interval-ms: 200
 
 # Note: MySQL performance tuning defaults have been moved under `performance.mysql` above.
+
+# Leaderboard (/baltop and ranking placeholders)
+baltop:
+  # Seconds a ranking is reused before every balance is read again (0 disables)
+  cache-seconds: 10
 
 # Presentation settings for money formatting. These settings affect only
 # how amounts are shown to players and in integrations (placeholders, GUIs,

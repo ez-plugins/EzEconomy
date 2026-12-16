@@ -452,6 +452,9 @@ public class MongoDBStorageProvider implements StorageProvider {
 
     @Override
     public com.skyblockexp.ezeconomy.storage.TransferResult transfer(UUID fromUuid, UUID toUuid, String currency, double debitAmount, double creditAmount) {
+        if (!(debitAmount >= 0) || !(creditAmount >= 0)) {
+            return com.skyblockexp.ezeconomy.storage.TransferResult.failure(getBalance(fromUuid, currency), getBalance(toUuid, currency));
+        }
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
         if (lm == null) {
             double fromBefore = getBalance(fromUuid, currency);
@@ -599,6 +602,23 @@ public class MongoDBStorageProvider implements StorageProvider {
 
     @Override
     public void depositBank(String name, String currency, double amount) {
+        applyBankDeposit(name, currency, amount);
+    }
+
+    /** Reports a refused or impossible deposit, so the caller can give the money back. */
+    @Override
+    public com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult depositBankAndGetBalance(String name, String currency, double amount) {
+        if (!bankExists(name)) {
+            return com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult.failure(0.0, "Bank does not exist");
+        }
+        boolean applied = applyBankDeposit(name, currency, amount);
+        double balance = getBankBalance(name, currency);
+        return applied
+                ? com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult.success(balance)
+                : com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult.failure(balance, "Deposit refused");
+    }
+
+    private boolean applyBankDeposit(String name, String currency, double amount) {
         synchronized (lock) {
             Document doc = banks.find(new Document("name", name)).first();
             double before = 0.0;
@@ -609,7 +629,7 @@ public class MongoDBStorageProvider implements StorageProvider {
             boolean bankingEnabled = plugin.getConfig().getBoolean("banking.enabled", true);
             if (bankingEnabled) {
                 BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT);
-                if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return;
+                if (!EventDispatcher.fireSyncAndAllow(plugin, pre)) return false;
             }
 
             banks.updateOne(
@@ -620,6 +640,7 @@ public class MongoDBStorageProvider implements StorageProvider {
             if (bankingEnabled) {
                 EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(before + amount)));
             }
+            return true;
         }
     }
 

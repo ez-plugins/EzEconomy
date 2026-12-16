@@ -64,11 +64,11 @@ public class MongoPayFeatureTest {
         storage.setBalance(sender.getUniqueId(), "dollar", 10.0);
         storage.setBalance(offline.getUniqueId(), "dollar", 0.0);
 
-        // perform command which will invoke storage transfer path
-        sender.performCommand("pay mongoOffline 5");
+        // /pay runs offline payments on a background thread, which MockBukkit cannot bring back to
+        // the main thread, so call the same payment service here
+        com.skyblockexp.ezeconomy.service.PaymentExecutor.execute(plugin, sender, "mongoOffline",
+                java.math.BigDecimal.valueOf(5), "dollar", true);
 
-        // wait briefly for any async actions
-        Thread.sleep(300);
 
         assertEquals(5.0, storage.getBalance(sender.getUniqueId(), "dollar"), 0.0001);
         assertEquals(5.0, storage.getBalance(offline.getUniqueId(), "dollar"), 0.0001);

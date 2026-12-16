@@ -326,4 +326,4 @@ Retain enough history to undo accidental resets or corrupted data — at least 3
 1. Stop the server.
 2. Restore the backup file(s) to the correct location.
 3. For MySQL/MongoDB, import the dump into the same database name.
-4. Start the server and verify with `/balance` and `/ezeconomy database test`.
+4. Start the server and verify with `/balance` and `/ezeconomy database`.

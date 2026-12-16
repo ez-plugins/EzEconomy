@@ -159,7 +159,7 @@ multi-currency:
       gem: 0.01
     euro:
       dollar: 1.05
-      gem: 0.012
+      gem: 0.01
     gem:
       dollar: 100
       euro: 80

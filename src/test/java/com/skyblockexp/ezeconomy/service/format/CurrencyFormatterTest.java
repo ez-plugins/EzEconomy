@@ -24,7 +24,6 @@ class CurrencyFormatterTest {
         cfg.set("multi-currency.currencies.dollar.decimals", 2);
         cfg.set("multi-currency.currencies.dollar.symbol_placement", "suffix");
         when(plugin.getConfig()).thenReturn(cfg);
-        when(plugin.getDefaultCurrency()).thenReturn("dollar");
 
         CurrencyFormatter f = new CurrencyFormatter(plugin);
         String out = f.format(1234.5, "dollar");

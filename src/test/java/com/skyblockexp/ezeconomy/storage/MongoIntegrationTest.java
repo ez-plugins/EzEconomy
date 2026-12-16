@@ -4,12 +4,12 @@ import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoDatabase;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.UUID;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Integration test for MongoDBStorageProvider.
@@ -23,7 +23,7 @@ public class MongoIntegrationTest {
     @Test
     public void integrationDepositWithdraw() {
         String uri = System.getenv("MONGODB_URI");
-        Assume.assumeTrue(uri != null && !uri.isEmpty());
+        assumeTrue(uri != null && !uri.isEmpty());
 
         MongoClient client = MongoClients.create(uri);
         MongoDatabase db = client.getDatabase("ezeconomy_integration_test");

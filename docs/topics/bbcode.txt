@@ -47,8 +47,7 @@ Missing your plugin here? [URL='https://discord.gg/yWP95XfmBS']Message me throug
 [*][B]/ezeconomy reload[/B]: Reload plugin configuration (ezeconomy.admin)
 [*][B]/ezeconomy reload messages[/B]: Reload only the message file (ezeconomy.admin)
 [*][B]/ezeconomy database info[/B]: Show database connection info (ezeconomy.admin)
-[*][B]/ezeconomy database test[/B]: Test the database connection (ezeconomy.admin)
-[*][B]/ezeconomy database reset[/B]: Reset all database tables (DANGEROUS) (ezeconomy.admin)
+[*][B]/ezeconomy database[/B]: Show the storage type and connection status (ezeconomy.database)
 [*][B]/tax[/B]: Removed — tax functionality moved to EzTax (https://modrinth.com/plugin/eztax)
 [/LIST]
 

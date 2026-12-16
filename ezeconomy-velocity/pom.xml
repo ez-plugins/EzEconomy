@@ -6,7 +6,7 @@
     <parent>
         <groupId>com.github.ez-plugins</groupId>
         <artifactId>ezeconomy-parent</artifactId>
-        <version>3.2.1</version>
+        <version>3.3.0</version>
     </parent>
     <artifactId>ezeconomy-velocity</artifactId>
     <packaging>jar</packaging>
@@ -22,6 +22,12 @@
             <artifactId>velocity-api</artifactId>
             <version>3.4.0-SNAPSHOT</version>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <version>5.25.0</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
     <build>

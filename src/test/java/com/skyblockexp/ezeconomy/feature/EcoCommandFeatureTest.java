@@ -47,6 +47,7 @@ public class EcoCommandFeatureTest {
 
         boolean result = sender.performCommand("eco give ecoUser 10");
         assertTrue(result);
+        plugin.getEconomy().flushPendingWrites(); // Vault deposits are written in the background
 
         // Check that the target received funds
         double bal = storage.getBalance(target.getUniqueId(), plugin.getDefaultCurrency());
@@ -70,6 +71,7 @@ public class EcoCommandFeatureTest {
 
         boolean r = sender.performCommand("eco give ecoYmlUser 5");
         assertTrue(r);
+        plugin.getEconomy().flushPendingWrites(); // Vault deposits are written in the background
 
         double bal = yml.getBalance(plugin.getServer().getOfflinePlayer("ecoYmlUser").getUniqueId(), plugin.getDefaultCurrency());
         org.junit.jupiter.api.Assertions.assertEquals(5.0, bal, 0.001);

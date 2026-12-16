@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.text.ParseException;
+import java.text.ParsePosition;
 import java.util.Locale;
 
 public class NumberUtil {
@@ -67,13 +68,13 @@ public class NumberUtil {
             if (looksGerman) {
                 NumberFormat nf = NumberFormat.getNumberInstance(Locale.GERMANY);
                 nf.setGroupingUsed(true);
-                parsed = nf.parse(candidate);
+                parsed = parseFully(nf, candidate);
             } else {
                 // Default to US-style parsing (commas as grouping, dot as decimal)
                 String cleaned = candidate.replaceAll(",", "");
                 NumberFormat nf = NumberFormat.getNumberInstance(Locale.US);
                 nf.setGroupingUsed(true);
-                parsed = nf.parse(cleaned);
+                parsed = parseFully(nf, cleaned);
             }
 
             BigDecimal value = new BigDecimal(parsed.toString()).multiply(multiplier);
@@ -81,6 +82,16 @@ public class NumberUtil {
         } catch (ParseException | NumberFormatException ex) {
             return null;
         }
+    }
+
+    /** Rejects trailing text: "1O00" must not silently be read as 1. */
+    private static Number parseFully(NumberFormat format, String text) throws ParseException {
+        ParsePosition position = new ParsePosition(0);
+        Number parsed = format.parse(text, position);
+        if (parsed == null || position.getIndex() != text.length()) {
+            throw new ParseException(text, position.getIndex());
+        }
+        return parsed;
     }
 
     /**

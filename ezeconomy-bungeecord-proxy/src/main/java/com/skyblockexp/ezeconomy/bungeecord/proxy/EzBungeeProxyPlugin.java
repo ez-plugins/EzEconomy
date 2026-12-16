@@ -47,7 +47,12 @@ public class EzBungeeProxyPlugin extends Plugin implements Listener {
     @EventHandler
     public void onPluginMessage(PluginMessageEvent event) {
         String tag = event.getTag();
-
+        if (!LOCK_CHANNEL.equals(tag) && !NOTIFY_CHANNEL.equals(tag)) return;
+        // Backends cannot tell a proxy message from one a modded client sent, so stop the latter here.
+        if (!(event.getSender() instanceof Server)) {
+            event.setCancelled(true);
+            return;
+        }
         if (LOCK_CHANNEL.equals(tag)) {
             handleLockMessage(event);
         } else if (NOTIFY_CHANNEL.equals(tag)) {

@@ -34,7 +34,7 @@ public class BankingDisabledFeatureTest {
         // disable banking at runtime and re-register commands
         plugin.getConfig().set("banking.enabled", false);
         plugin.saveConfig();
-        plugin.registerCommands();
+        new com.skyblockexp.ezeconomy.bootstrap.component.CommandsComponent(plugin).start();
 
         assertNotNull(plugin.getCommand("bank"));
         assertFalse(plugin.getCommand("bank").getExecutor() instanceof com.skyblockexp.ezeconomy.command.BankCommand);

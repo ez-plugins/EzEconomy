@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-@Plugin(id = "ezeconomy", name = "EzEconomy", version = "3.2.0",
+@Plugin(id = "ezeconomy", name = "EzEconomy", version = "3.3.0",
 		description = "Cross-server payment forwarding and global player list for EzEconomy",
 		authors = {"Shadow48402"})
 public class EzEconomyVelocity {
@@ -46,8 +46,9 @@ public class EzEconomyVelocity {
 	@Subscribe
 	public void onPluginMessage(PluginMessageEvent event) {
 		if (!CHANNEL.equals(event.getIdentifier())) return;
-		if (!(event.getSource() instanceof ServerConnection source)) return;
+		// Always consume: backends cannot tell a proxy message from one a modded client sent.
 		event.setResult(PluginMessageEvent.ForwardResult.handled());
+		if (!(event.getSource() instanceof ServerConnection source)) return;
 
 		byte[] data = event.getData();
 

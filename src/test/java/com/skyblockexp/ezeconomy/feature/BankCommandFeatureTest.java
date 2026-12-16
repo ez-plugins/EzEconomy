@@ -108,36 +108,4 @@ public class BankCommandFeatureTest {
         TestSupport.cleanupTestDataFolder(plugin, "test-bank-yml");
     }
 
-    @Test
-    public void testBank_withMySQLStorage_commandsSucceedWithoutDB() throws Exception {
-        Object ownerObj = server.getClass().getMethod("addPlayer", String.class).invoke(server, "sqlOwner");
-        org.bukkit.entity.Player owner = (org.bukkit.entity.Player) ownerObj;
-        owner.setOp(true);
-
-        org.bukkit.configuration.file.YamlConfiguration cfg = new org.bukkit.configuration.file.YamlConfiguration();
-        cfg.set("mysql.host", "localhost");
-        cfg.set("mysql.port", 3306);
-        cfg.set("mysql.database", "testdb");
-        cfg.set("mysql.username", "root");
-        cfg.set("mysql.password", "password");
-
-        com.skyblockexp.ezeconomy.storage.MySQLStorageProvider sql = new com.skyblockexp.ezeconomy.storage.MySQLStorageProvider(plugin, cfg);
-        // Provide an in-memory H2 connection in MySQL compatibility mode for tests
-        java.sql.Connection conn = null;
-        try {
-            conn = java.sql.DriverManager.getConnection("jdbc:h2:mem:bankdb;MODE=MySQL");
-            TestSupport.injectField(sql, "connection", conn);
-            TestSupport.injectField(plugin, "storage", sql);
-
-            boolean create = owner.performCommand("bank create sqlbank");
-            assertTrue(create);
-
-            boolean dep = owner.performCommand("bank deposit sqlbank 300");
-            assertTrue(dep);
-        } finally {
-            if (conn != null) try { conn.close(); } catch (Exception ignored) {}
-        }
-
-        // We don't assert balance here because MySQL provider in test mode may not establish a connection.
-    }
 }

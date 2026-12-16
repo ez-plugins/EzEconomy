@@ -114,8 +114,7 @@ The `/ezeconomy` admin command provides advanced server management utilities. It
 - `reload`: Reload the plugin configuration
 - `reload messages`: Reload only the message file
 - `database info`: Show current database connection info
-- `database test`: Test the database connection
-- `database reset`: Reset all database tables (DANGEROUS)
+- `database`: Show the storage type and connection status
 
 **Tab Completion:**
 

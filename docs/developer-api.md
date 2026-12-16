@@ -27,7 +27,7 @@ EzEconomy exposes a versioned public API under `com.skyblockexp.ezeconomy.api`.
 <dependency>
     <groupId>com.skyblockexp</groupId>
     <artifactId>ezeconomy-api</artifactId>
-    <version>3.0.0</version>
+    <version>3.3.0</version>
     <scope>provided</scope>
 </dependency>
 ```

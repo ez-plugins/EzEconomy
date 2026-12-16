@@ -118,11 +118,11 @@ public class PayCommandMoreFeatureTest {
         sender.setOp(true);
         storage.setBalance(sender.getUniqueId(), CURRENCY, 10.0);
 
-        // Perform the command which will use the async offline path
-        sender.performCommand("pay offlinebob 5");
+        // /pay runs offline payments on a background thread, which MockBukkit cannot bring back to
+        // the main thread, so call the same payment service here
+        com.skyblockexp.ezeconomy.service.PaymentExecutor.execute(plugin, sender, "offlinebob",
+                java.math.BigDecimal.valueOf(5), "dollar", true);
 
-        // Wait briefly for async task to complete
-        Thread.sleep(300);
 
         // Assert balances updated
         assertEquals(5.0, storage.getBalance(sender.getUniqueId(), CURRENCY), 0.0001);
@@ -148,9 +148,18 @@ public class PayCommandMoreFeatureTest {
         sender.setOp(true);
         storage.setBalance(sender.getUniqueId(), CURRENCY, 10_000.0);
 
-        sender.performCommand("pay offline_chain 1000");
-        sender.performCommand("pay offline_chain 2000");
-        sender.performCommand("pay offline_chain 3000");
+        // /pay runs offline payments on a background thread, which MockBukkit cannot bring back to
+        // the main thread, so call the same payment service here
+        com.skyblockexp.ezeconomy.service.PaymentExecutor.execute(plugin, sender, "offline_chain",
+                java.math.BigDecimal.valueOf(1000), "dollar", true);
+        // /pay runs offline payments on a background thread, which MockBukkit cannot bring back to
+        // the main thread, so call the same payment service here
+        com.skyblockexp.ezeconomy.service.PaymentExecutor.execute(plugin, sender, "offline_chain",
+                java.math.BigDecimal.valueOf(2000), "dollar", true);
+        // /pay runs offline payments on a background thread, which MockBukkit cannot bring back to
+        // the main thread, so call the same payment service here
+        com.skyblockexp.ezeconomy.service.PaymentExecutor.execute(plugin, sender, "offline_chain",
+                java.math.BigDecimal.valueOf(3000), "dollar", true);
 
         waitForBalance(sender.getUniqueId(), 4_000.0, 2_000L);
         waitForBalance(offline.getUniqueId(), 6_000.0, 2_000L);

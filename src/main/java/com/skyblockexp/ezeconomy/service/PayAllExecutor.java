@@ -55,6 +55,10 @@ public final class PayAllExecutor {
      * <p>Must be called on the main thread.</p>
      */
     public static boolean execute(EzEconomyPlugin plugin, Player from, BigDecimal amount, String currency) {
+        if (amount.signum() <= 0) {
+            MessageUtils.send(from, plugin, "must_be_positive");
+            return true;
+        }
         StorageProvider storage = plugin.getStorageOrWarn();
         if (storage == null) return true;
 
@@ -100,6 +104,10 @@ public final class PayAllExecutor {
                     MessageUtils.send(from, plugin, "unknown_currency", Map.of("currency", preferred));
                     return true;
                 }
+            }
+            if (creditAmount <= 0) {
+                MessageUtils.send(from, plugin, "conversion_too_small");
+                continue;
             }
             BigDecimal fee = bypassWithdraw ? BigDecimal.ZERO : event.getFee();
             payments.add(new Payment(recipient, creditCurrency, creditAmount, fee,
@@ -174,8 +182,13 @@ public final class PayAllExecutor {
     /** Returns the recipient's balance after the credit, or null if the credit failed. */
     private static Double creditRecipient(EzEconomyPlugin plugin, StorageProvider storage, Economy vault, Payment payment) {
         if (vault == null) {
-            EconomyMutationResult result = storage.depositAndGetBalance(payment.recipient, payment.creditCurrency, payment.creditAmount);
-            return result.isSuccess() ? result.getBalance() : null;
+            try {
+                EconomyMutationResult result = storage.depositAndGetBalance(payment.recipient, payment.creditCurrency, payment.creditAmount);
+                return result.isSuccess() ? result.getBalance() : null;
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("PayAllExecutor: deposit threw: " + e);
+                return null;
+            }
         }
         try {
             EconomyResponse response = vault.depositPlayer(Bukkit.getOfflinePlayer(payment.recipient), payment.creditAmount);

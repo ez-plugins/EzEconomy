@@ -24,7 +24,7 @@ public class CurrencyConvertFeatureTest {
 
         // Ensure messages and commands are initialized
         plugin.loadMessageProvider();
-        plugin.registerCommands();
+        new com.skyblockexp.ezeconomy.bootstrap.component.CommandsComponent(plugin).start();
     }
 
     @AfterEach

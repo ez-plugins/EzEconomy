@@ -51,7 +51,9 @@ public class PayFlowManager {
 
     // Start a flow that is awaiting a custom amount via chat
     public void startAwaiting(UUID source, UUID targetUuid, String targetName) {
-        flows.put(source, new Flow(targetUuid, targetName, true));
+        Flow flow = new Flow(targetUuid, targetName, true);
+        flow.currency = getCurrency(source);
+        flows.put(source, flow);
     }
 
     public void setCurrency(UUID source, String currency) {

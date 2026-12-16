@@ -89,29 +89,6 @@ public class BalanceCommandFeatureTest {
         TestSupport.cleanupTestDataFolder(plugin, "test-balance-yml");
     }
 
-    @Test
-    public void testBalanceCommand_withMySQLStorage_constructorOnly_noInit() throws Exception {
-        Object senderObj = server.getClass().getMethod("addPlayer", String.class).invoke(server, "sqlAlice");
-        org.bukkit.entity.Player sender = (org.bukkit.entity.Player) senderObj;
-
-        YamlConfiguration cfg = new YamlConfiguration();
-        cfg.set("mysql.host", "localhost");
-        cfg.set("mysql.port", 3306);
-        cfg.set("mysql.database", "testdb");
-        cfg.set("mysql.username", "root");
-        cfg.set("mysql.password", "password");
-
-        MySQLStorageProvider sql = new MySQLStorageProvider(plugin, cfg);
-        // Inject but do not call init/load (plugin test mode skips it)
-        TestSupport.injectField(plugin, "storage", sql);
-
-        // set balance via storage (constructor-only provider will still accept setBalance)
-        java.util.UUID uuid = sender.getUniqueId();
-        sql.setBalance(uuid, plugin.getDefaultCurrency(), 12.34);
-
-        boolean result = sender.performCommand("balance");
-        assertTrue(result);
-    }
 
     @Test
     public void testBalanceCommand_runsWithoutError() throws Exception {

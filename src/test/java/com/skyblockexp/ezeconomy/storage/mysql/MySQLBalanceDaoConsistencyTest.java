@@ -112,7 +112,7 @@ class MySQLBalanceDaoConsistencyTest {
         PreparedStatement select = mock(PreparedStatement.class);
 
         when(pool.getConnection()).thenReturn(conn);
-        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("UPDATE balances SET balance = balance - ?"))).thenReturn(withdraw);
+        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("UPDATE balances SET balance = ROUND(balance - ?"))).thenReturn(withdraw);
         when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("SELECT balance FROM balances"))).thenReturn(select);
         when(withdraw.executeUpdate()).thenThrow(new SQLException("Communications link failure", "08S01"));
 
@@ -149,7 +149,7 @@ class MySQLBalanceDaoConsistencyTest {
         ResultSet rs = mock(ResultSet.class);
 
         when(pool.getConnection()).thenReturn(conn);
-        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("UPDATE balances SET balance = balance - ?"))).thenReturn(withdraw);
+        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("UPDATE balances SET balance = ROUND(balance - ?"))).thenReturn(withdraw);
         when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("SELECT balance FROM balances"))).thenReturn(select);
         when(withdraw.executeUpdate()).thenReturn(0);
         when(select.executeQuery()).thenReturn(rs);
@@ -209,6 +209,7 @@ class MySQLBalanceDaoConsistencyTest {
                 k -> 100.0,
                 (k, v) -> { },
                 () -> true,
+                null,
                 null,
                 () -> {
                     refreshCalls.incrementAndGet();
@@ -272,5 +273,30 @@ class MySQLBalanceDaoConsistencyTest {
         assertEquals(175.0, result.getBalance(), 0.0001);
         assertEquals(1, refreshCalls.get(), "Primary pool should be refreshed once after connection failure");
         assertEquals(refreshedPool, poolRef.get(), "DAO should use the refreshed pool after reconnect");
+    }
+
+    /** Retrying a deposit whose upsert already ran would credit it twice. */
+    @Test
+    void deposit_connectionLostAfterUpsert_isNotRepeated() throws Exception {
+        EzEconomyPlugin plugin = mock(EzEconomyPlugin.class);
+        when(plugin.getLogger()).thenReturn(Logger.getLogger("test"));
+        HikariDataSource pool = mock(HikariDataSource.class);
+        Connection conn = mock(Connection.class);
+        PreparedStatement upsert = mock(PreparedStatement.class);
+        PreparedStatement select = mock(PreparedStatement.class);
+        when(pool.getConnection()).thenReturn(conn);
+        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("INSERT INTO balances"))).thenReturn(upsert);
+        when(conn.prepareStatement(org.mockito.ArgumentMatchers.contains("SELECT balance FROM balances"))).thenReturn(select);
+        when(upsert.executeUpdate()).thenReturn(1);
+        when(select.executeQuery()).thenThrow(new java.sql.SQLNonTransientConnectionException("lost", "08006"));
+
+        MySQLBalanceDao dao = new MySQLBalanceDao(plugin, "balances", () -> pool, null, new StripedLockManager(32),
+                k -> 100.0, (k, v) -> { }, () -> true, null, () -> pool, null);
+
+        EconomyMutationResult result = dao.depositAndGetBalance(UUID.randomUUID(), "dollar", 25.0);
+
+        verify(upsert, org.mockito.Mockito.times(1)).executeUpdate();
+        assertTrue(result.isSuccess(), "the money arrived, so the caller must not refund it");
+        assertEquals(125.0, result.getBalance());
     }
 }

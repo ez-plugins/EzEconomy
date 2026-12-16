@@ -192,6 +192,9 @@ public class VaultEconomyImpl implements Economy {
     }
 
     public EconomyResponse withdrawPlayer(OfflinePlayer player, double amount, String currency) {
+        if (!isValidAmount(amount)) {
+            return failure("Invalid amount");
+        }
         StorageProvider storage = getStorageProvider();
         if (storage == null) {
             return failure("Storage unavailable");
@@ -225,6 +228,9 @@ public class VaultEconomyImpl implements Economy {
     }
 
     public EconomyResponse depositPlayer(OfflinePlayer player, double amount, String currency) {
+        if (!isValidAmount(amount)) {
+            return failure("Invalid amount");
+        }
         StorageProvider storage = getStorageProvider();
         if (storage == null) {
             return failure("Storage unavailable");
@@ -323,6 +329,9 @@ public class VaultEconomyImpl implements Economy {
 
     @Override
     public EconomyResponse bankWithdraw(String name, double amount) {
+        if (!isValidAmount(amount)) {
+            return failure("Invalid amount");
+        }
         boolean bankingEnabled = plugin.getConfig().getBoolean("banking.enabled", true);
         if (!bankingEnabled) return notSupported();
         StorageProvider storage = getStorageProvider();
@@ -344,6 +353,9 @@ public class VaultEconomyImpl implements Economy {
 
     @Override
     public EconomyResponse bankDeposit(String name, double amount) {
+        if (!isValidAmount(amount)) {
+            return failure("Invalid amount");
+        }
         boolean bankingEnabled = plugin.getConfig().getBoolean("banking.enabled", true);
         if (!bankingEnabled) return notSupported();
         StorageProvider storage = getStorageProvider();
@@ -356,6 +368,9 @@ public class VaultEconomyImpl implements Economy {
             return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         double balance = result.getBalance();
+        if (!result.isSuccess()) {
+            return failure("Deposit failed", balance);
+        }
         return new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
 
@@ -508,6 +523,11 @@ public class VaultEconomyImpl implements Economy {
      * Records a change to be written asynchronously. Only the change is kept, never a balance, so it
      * adds to whatever commands and other plugins have written to storage in the meantime.
      */
+    /** Vault callers are other plugins; a negative or NaN amount would reverse or corrupt a balance. */
+    private static boolean isValidAmount(double amount) {
+        return amount >= 0 && !Double.isInfinite(amount);
+    }
+
     private EconomyMutationResult mutateFastPlayerBalance(StorageProvider storage, UUID uuid, String currency, double amount, boolean withdraw) {
         String key = balanceKey(uuid, currency);
         synchronized (getFastBalanceLock(key)) {
@@ -549,8 +569,13 @@ public class VaultEconomyImpl implements Economy {
     private void flushPlayerBalanceWrite(String key) {
         // Held during the write, so a reader never sees the change twice or not at all.
         synchronized (getFastBalanceLock(key)) {
-            PendingPlayerBalanceWrite write = pendingPlayerWrites.remove(key);
-            if (write == null || write.delta.signum() == 0) {
+            // Removed only after the write, so flushPendingWrites() also waits for one in progress.
+            PendingPlayerBalanceWrite write = pendingPlayerWrites.get(key);
+            if (write == null) {
+                return;
+            }
+            if (write.delta.signum() == 0) {
+                pendingPlayerWrites.remove(key);
                 return;
             }
             try {
@@ -563,6 +588,7 @@ public class VaultEconomyImpl implements Economy {
             } catch (Throwable t) {
                 logFlushFailure(write, t.getMessage());
             }
+            pendingPlayerWrites.remove(key);
         }
     }
 
@@ -656,6 +682,9 @@ public class VaultEconomyImpl implements Economy {
     }
 
     public EconomyResponse bankDeposit(String name, String currency, double amount) {
+        if (!isValidAmount(amount)) {
+            return failure("Invalid amount");
+        }
         StorageProvider storage = getStorageProvider();
         if (storage == null) {
             return notSupported();
@@ -665,10 +694,16 @@ public class VaultEconomyImpl implements Economy {
             return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
         double balance = result.getBalance();
+        if (!result.isSuccess()) {
+            return failure("Deposit failed", balance);
+        }
         return new EconomyResponse(amount, balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
 
     public EconomyResponse bankWithdraw(String name, String currency, double amount) {
+        if (!isValidAmount(amount)) {
+            return failure("Invalid amount");
+        }
         StorageProvider storage = getStorageProvider();
         if (storage == null) {
             return notSupported();

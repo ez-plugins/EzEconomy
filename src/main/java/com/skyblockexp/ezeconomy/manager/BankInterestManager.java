@@ -66,34 +66,8 @@ public class BankInterestManager {
                 for (UUID uuid : members) {
                     OfflinePlayer player = Bukkit.getOfflinePlayer(uuid);
                     if (perMemberInterest > 0) {
-                        com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
-                        if (lm != null) {
-                            String token = null;
-                            try {
-                                token = lm.acquire(uuid, 5000L, 50L, 100);
-                            } catch (InterruptedException ie) {
-                                Thread.currentThread().interrupt();
-                                token = null;
-                            }
-                            if (token != null) {
-                                try {
-                                    storage.setBalance(uuid, currency, storage.getBalance(uuid, currency) + perMemberInterest);
-                                } finally {
-                                    lm.release(uuid, token);
-                                }
-                            } else {
-                                // fallback to local lock
-                                java.util.concurrent.locks.ReentrantLock l = com.skyblockexp.ezeconomy.storage.TransferLockManager.getLock(uuid);
-                                l.lock();
-                                try {
-                                    storage.setBalance(uuid, currency, storage.getBalance(uuid, currency) + perMemberInterest);
-                                } finally {
-                                    l.unlock();
-                                }
-                            }
-                        } else {
-                            storage.setBalance(uuid, currency, storage.getBalance(uuid, currency) + perMemberInterest);
-                        }
+                        // additive and atomic in every provider; writing back a read balance could restore spent money
+                        storage.deposit(uuid, currency, perMemberInterest);
                         if (player.isOnline()) {
                             String compact = plugin.getCurrencyFormatter().formatShort(perMemberInterest, null);
                             player.getPlayer().sendMessage("You received " + compact + " " + currency + " interest from bank '" + bank + "'");

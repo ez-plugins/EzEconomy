@@ -43,7 +43,7 @@ public class BalanceCommand implements CommandExecutor {
             // /balance <currency> OR /balance <player>
             String lower = args[0].toLowerCase();
             // Prefer treating the argument as a currency if it matches configured currencies.
-            if (currencies.containsKey(lower) || currencies.containsKey(args[0])) {
+            if (isConfigured(currencies, lower)) {
                 if (!(sender instanceof Player)) {
                     MessageUtils.send(sender, plugin, "only_players");
                     return true;
@@ -89,7 +89,7 @@ public class BalanceCommand implements CommandExecutor {
                 return true;
             }
             String currency = args[1].toLowerCase();
-            if (!currencies.containsKey(currency)) {
+            if (!isConfigured(currencies, currency)) {
                 MessageUtils.send(sender, plugin, "unknown_currency", java.util.Map.of("currency", currency));
                 return true;
             }
@@ -99,5 +99,9 @@ public class BalanceCommand implements CommandExecutor {
         }
         MessageUtils.send(sender, plugin, "usage_balance");
         return true;
+    }
+
+    private static boolean isConfigured(java.util.Map<String, Object> currencies, String currency) {
+        return currencies.keySet().stream().anyMatch(id -> id.equalsIgnoreCase(currency));
     }
 }

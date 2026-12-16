@@ -44,8 +44,7 @@ Permissions shown in parentheses are required to run the command. Commands witho
 | `/ezeconomy reload` | Reload the plugin configuration. | `ezeconomy.admin` |
 | `/ezeconomy reload messages` | Reload only the message file. | `ezeconomy.admin` |
 | `/ezeconomy database info` | Show current database connection info. | `ezeconomy.admin` |
-| `/ezeconomy database test` | Test the database connection. | `ezeconomy.admin` |
-| `/ezeconomy database reset` | Reset all database tables (DANGEROUS). | `ezeconomy.admin` |
+| `/ezeconomy database` | Show the storage type and connection status. | `ezeconomy.database` |
 
 ### Tab Completion
 

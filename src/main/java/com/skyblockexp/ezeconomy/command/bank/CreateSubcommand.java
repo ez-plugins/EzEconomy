@@ -13,6 +13,8 @@ import java.util.Map;
  * Subcommand for /bank create <name>
  */
 public class CreateSubcommand implements Subcommand {
+    private static final java.util.regex.Pattern VALID_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,32}");
+
     private final EzEconomyPlugin plugin;
 
     public CreateSubcommand(EzEconomyPlugin plugin) {
@@ -34,6 +36,11 @@ public class CreateSubcommand implements Subcommand {
             return true;
         }
         String name = args[0];
+        // Bank names become storage keys; "." and similar would nest into or shadow other banks.
+        if (!VALID_NAME.matcher(name).matches()) {
+            MessageUtils.send(sender, plugin, "usage_bank_create");
+            return true;
+        }
         OfflinePlayer owner = (OfflinePlayer) sender;
         EconomyResponse createResponse = plugin.getEconomy().createBank(name, owner);
         if (handleEconomyFailure(sender, createResponse, name)) {

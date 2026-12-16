@@ -94,6 +94,8 @@ public class MySQLBalanceDao {
     }
 
     private EconomyMutationResult depositPrimary(UUID uuid, String currency, double amount, String cacheKey, HikariDataSource activePool, boolean allowReconnectRetry) {
+        boolean sent = false;
+        boolean applied = false;
         String id = BalanceModel.idFor(uuid, currency);
         if (balanceBackgroundPersistence != null && !balanceBackgroundPersistence.flushIdSyncStrict(id)) {
             plugin.getLogger().severe("[EzEconomy] MySQL deposit aborted because pending balance flush failed for " + id);
@@ -102,14 +104,16 @@ public class MySQLBalanceDao {
 
         try (Connection conn = activePool.getConnection();
              PreparedStatement upsert = conn.prepareStatement(
-                     "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)"
+                     "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = ROUND(balance + VALUES(balance), 10)"
              );
              PreparedStatement select = conn.prepareStatement("SELECT balance FROM " + table + " WHERE id = ?")) {
             upsert.setString(1, id);
             upsert.setString(2, uuid.toString());
             upsert.setString(3, currency);
             upsert.setDouble(4, amount);
+            sent = true;
             upsert.executeUpdate();
+            applied = true;
             select.setString(1, id);
             try (ResultSet rs = select.executeQuery()) {
                 double updated = rs.next() ? rs.getDouble(1) : amount;
@@ -117,7 +121,8 @@ public class MySQLBalanceDao {
                 return EconomyMutationResult.success(updated);
             }
         } catch (SQLException e) {
-            if (allowReconnectRetry && isConnectionFailure(e) && tryRecoverPrimaryConnection()) {
+            if (applied) return appliedWithoutReadback(cacheKey, amount, e);
+            if (!sent && allowReconnectRetry && isConnectionFailure(e) && tryRecoverPrimaryConnection()) {
                 return depositPrimary(uuid, currency, amount, cacheKey, resolvePool(), false);
             }
             plugin.getLogger().severe("[EzEconomy] MySQL deposit failed: " + e.getMessage());
@@ -126,11 +131,13 @@ public class MySQLBalanceDao {
     }
 
     private EconomyMutationResult depositFallback(UUID uuid, String currency, double amount, boolean allowReconnectRetry) {
+        boolean sent = false;
+        boolean applied = false;
         String cacheKey = balanceCacheKey(uuid, currency);
         String id = BalanceModel.idFor(uuid, currency);
         Object keyLock = lockManager.lockFor(id);
         synchronized (keyLock) {
-            String upsertSql = "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)";
+            String upsertSql = "INSERT INTO " + table + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = ROUND(balance + VALUES(balance), 10)";
             String selectSql = "SELECT balance FROM " + table + " WHERE id = ?";
             try {
                 if (balanceBackgroundPersistence != null && !balanceBackgroundPersistence.flushIdSyncStrict(id)) {
@@ -144,7 +151,9 @@ public class MySQLBalanceDao {
                     upsert.setString(2, uuid.toString());
                     upsert.setString(3, currency);
                     upsert.setDouble(4, amount);
+                    sent = true;
                     upsert.executeUpdate();
+                    applied = true;
                     select.setString(1, id);
                     try (ResultSet rs = select.executeQuery()) {
                         double updated = rs.next() ? rs.getDouble(1) : amount;
@@ -153,7 +162,8 @@ public class MySQLBalanceDao {
                     }
                 }
             } catch (SQLException e) {
-                if (allowReconnectRetry && tryRecoverFallbackConnection(e)) {
+                if (applied) return appliedWithoutReadback(cacheKey, amount, e);
+                if (!sent && allowReconnectRetry && tryRecoverFallbackConnection(e)) {
                     return depositFallback(uuid, currency, amount, false);
                 }
                 plugin.getLogger().severe("[EzEconomy] MySQL deposit failed (fallback): " + e.getMessage());
@@ -173,6 +183,8 @@ public class MySQLBalanceDao {
     }
 
     private EconomyMutationResult withdrawPrimary(UUID uuid, String currency, double amount, String cacheKey, HikariDataSource activePool, boolean allowReconnectRetry) {
+        boolean sent = false;
+        boolean applied = false;
         String id = BalanceModel.idFor(uuid, currency);
         if (balanceBackgroundPersistence != null && !balanceBackgroundPersistence.flushIdSyncStrict(id)) {
             plugin.getLogger().severe("[EzEconomy] MySQL withdraw aborted because pending balance flush failed for " + id);
@@ -181,13 +193,15 @@ public class MySQLBalanceDao {
 
         try (Connection conn = activePool.getConnection();
              PreparedStatement withdraw = conn.prepareStatement(
-                     "UPDATE " + table + " SET balance = balance - ? WHERE id = ? AND balance >= ?"
+                     "UPDATE " + table + " SET balance = ROUND(balance - ?, 10) WHERE id = ? AND balance >= ?"
              );
              PreparedStatement select = conn.prepareStatement("SELECT balance FROM " + table + " WHERE id = ?")) {
             withdraw.setDouble(1, amount);
             withdraw.setString(2, id);
             withdraw.setDouble(3, amount);
+            sent = true;
             int rows = withdraw.executeUpdate();
+            applied = rows > 0;
             select.setString(1, id);
             try (ResultSet rs = select.executeQuery()) {
                 double current = rs.next() ? rs.getDouble(1) : 0.0;
@@ -196,7 +210,8 @@ public class MySQLBalanceDao {
                 return EconomyMutationResult.success(current);
             }
         } catch (SQLException e) {
-            if (allowReconnectRetry && isConnectionFailure(e) && tryRecoverPrimaryConnection()) {
+            if (applied) return appliedWithoutReadback(cacheKey, -amount, e);
+            if (!sent && allowReconnectRetry && isConnectionFailure(e) && tryRecoverPrimaryConnection()) {
                 return withdrawPrimary(uuid, currency, amount, cacheKey, resolvePool(), false);
             }
             plugin.getLogger().severe("[EzEconomy] MySQL withdraw failed: " + e.getMessage());
@@ -205,11 +220,13 @@ public class MySQLBalanceDao {
     }
 
     private EconomyMutationResult withdrawFallback(UUID uuid, String currency, double amount, boolean allowReconnectRetry) {
+        boolean sent = false;
+        boolean applied = false;
         String cacheKey = balanceCacheKey(uuid, currency);
         String id = BalanceModel.idFor(uuid, currency);
         Object keyLock = lockManager.lockFor(id);
         synchronized (keyLock) {
-            String withdrawSql = "UPDATE " + table + " SET balance = balance - ? WHERE id = ? AND balance >= ?";
+            String withdrawSql = "UPDATE " + table + " SET balance = ROUND(balance - ?, 10) WHERE id = ? AND balance >= ?";
             String selectSql = "SELECT balance FROM " + table + " WHERE id = ?";
             try {
                 if (balanceBackgroundPersistence != null && !balanceBackgroundPersistence.flushIdSyncStrict(id)) {
@@ -222,7 +239,9 @@ public class MySQLBalanceDao {
                     withdraw.setDouble(1, amount);
                     withdraw.setString(2, id);
                     withdraw.setDouble(3, amount);
+                    sent = true;
                     int rows = withdraw.executeUpdate();
+                    applied = rows > 0;
                     select.setString(1, id);
                     try (ResultSet rs = select.executeQuery()) {
                         double current = rs.next() ? rs.getDouble(1) : 0.0;
@@ -232,13 +251,23 @@ public class MySQLBalanceDao {
                     }
                 }
             } catch (SQLException e) {
-                if (allowReconnectRetry && tryRecoverFallbackConnection(e)) {
+                if (applied) return appliedWithoutReadback(cacheKey, -amount, e);
+                if (!sent && allowReconnectRetry && tryRecoverFallbackConnection(e)) {
                     return withdrawFallback(uuid, currency, amount, false);
                 }
                 plugin.getLogger().severe("[EzEconomy] MySQL withdraw failed (fallback): " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
+    }
+
+    /** The write went through but reading the new balance failed: reporting failure would get it repeated or refunded. */
+    private EconomyMutationResult appliedWithoutReadback(String cacheKey, double change, SQLException e) {
+        plugin.getLogger().warning("[EzEconomy] MySQL balance changed, but reading it back failed: " + e.getMessage());
+        Double cached = cacheGet.apply(cacheKey);
+        double balance = cached == null ? Math.max(change, 0.0) : com.skyblockexp.ezeconomy.util.DecimalMath.add(cached, change);
+        cachePut.accept(cacheKey, balance);
+        return EconomyMutationResult.success(balance);
     }
 
     private Connection ensureFallbackConnection() throws SQLException {

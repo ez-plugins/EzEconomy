@@ -7,24 +7,83 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ## [Unreleased]
 
-### Added
+---
 
-- `PlayerPayPlayerEvent#setFee` / `setFeeRecipient` / `getCurrency`, so plugins can add a fee or tax to player payments ([#211](https://github.com/ez-plugins/EzEconomy/issues/211)).
-- `pay.use_vault` option (off by default) to send default-currency player payments through the registered Vault economy.
-- A `PostTransactionEvent` of type `PAY` after every successful player payment, with `getCurrency`, `getFee` and `getFeeRecipient`.
+## [3.3.0] - 2026-12-16
 
-### Changed
+**Security release: update as soon as you can.** It closes ways to take, create or lose money, including one that let any player empty any bank.
 
-- `/pay *` and `/payall` now fire `PlayerPayPlayerEvent` for each recipient, so listeners can cancel or charge them.
+### Before you upgrade
+
+1. Stop the server and back up the `plugins/EzEconomy` folder and your database.
+2. Replace the Bukkit jar on every server: `-legacy` for Java 17 (MC 1.17-1.20), `-modern` for Java 21+ (MC 1.21+).
+3. On a network, replace the BungeeCord or Velocity proxy jar too. The server jar alone does not fix the proxy problem.
+4. Start the server and read the `[EzEconomy]` warnings in the console.
+
+**Done automatically on start**
+
+- SQLite: negative or empty balances are reset to 0, and each old value is logged.
+- A `euro -> gem` conversion rate still at the old default `0.012` is changed to `0.01` in `config.yml`. Other rates are not touched.
+
+**Check yourself**
+
+- SQLite servers: money duplicated by the old bug that is still a positive balance cannot be told apart from real money. Look through `/baltop` for unlikely amounts.
+- YML, MySQL and MongoDB: if a balance shows `NaN`, set it with `/eco set`.
+
+**What your players will notice**
+
+- Everyone with `ezeconomy.user.bank.deposit` (granted by default) can now use `/bank deposit`.
+- Only a bank's owner or `ezeconomy.bank.admin` can add or remove members.
+- `/bank withdraw` only works for owners and members.
+
+### Security
+
+- Any player could empty any bank with `/bank withdraw`.
+- An invalid amount in `/bank deposit` or `/bank withdraw` could set a balance to `NaN`, which could then be spent without limit.
+- Negative or `NaN` amounts were accepted by the pay GUI, payments, storage transfers and Vault.
+- Converting currencies back and forth could make a profit.
+- Through BungeeCord or Velocity, players could send forged `ezeconomy:*` messages.
+- The `/bank deposit <amount>` shorthand could pay into another player's bank that carried your name.
+- A chest renamed by a player could be treated as a plugin menu.
 
 ### Fixed
 
-- Fast Vault mutations no longer overwrite balance changes made by commands such as `/eco give` or `/pay`.
-  They now write the deposited or withdrawn amount instead of a cached balance.
-- `/pay confirm` for a `/pay *` payment now pays all recipients instead of looking for a player named `*`.
-- `/pay *` no longer leaves earlier recipients paid while refunding the payer when a later recipient's currency cannot be converted.
+**Money created or lost**
 
-### Removed
+- SQLite counted pending deposits twice, so players could spend money that did not exist.
+- YML lost money when a wallet and a bank changed at the same moment. Saving is now also crash-safe, and bank actions are faster.
+- MySQL could run a deposit or withdrawal twice after a dropped connection.
+- Bank interest could restore money that had already been spent.
+- A failed conversion, payment or bank deposit no longer takes the money.
+- Vault changes no longer overwrite changes made by `/eco`, `/pay` and other commands.
+- Decimal amounts are exact: 0.30 minus 0.10 leaves 0.20 that can be spent (not on MongoDB).
+
+**Commands and menus**
+
+- `/pay confirm` after `/pay *` pays everyone, and a failure halfway no longer refunds the payer while others keep the money.
+- `/ezeconomy cleanup` on YML looks in the right folder and keeps files that hold banks.
+- `/eco give` and `/eco take` no longer report success when they failed.
+- Amounts with typos such as `1O00` are rejected instead of being read as `1`.
+- The pay menu keeps the chosen currency, and dragging items into a menu no longer loses them.
+- Currency ids with capitals work in `/balance`.
+- SQLite and MySQL bank changes fire the bank events again, so other plugins can block them.
+
+### Added
+
+- `pay.use_vault` (off by default): send player payments in the default currency through Vault.
+- `baltop.cache-seconds` (default 10): `/baltop` and ranking placeholders reuse the ranking, so spamming them no longer reads every balance.
+
+### Changed
+
+- `/ezeconomy cleanup` only lists what it would delete. `/ezeconomy cleanup confirm` deletes it.
+- `/ezeconomy database test` and `reset` are gone from help and tab completion. They never did anything.
+- Bank names are limited to letters, digits, `_` and `-`.
+
+### For developers
+
+- `PlayerPayPlayerEvent` has `setFee`, `setFeeRecipient` and `getCurrency`, so plugins can charge a fee or tax ([#211](https://github.com/ez-plugins/EzEconomy/issues/211)).
+- `/pay *` and `/payall` fire `PlayerPayPlayerEvent` for each recipient.
+- Every successful player payment fires a `PostTransactionEvent` of type `PAY`, with `getCurrency`, `getFee` and `getFeeRecipient`.
 
 ---
 

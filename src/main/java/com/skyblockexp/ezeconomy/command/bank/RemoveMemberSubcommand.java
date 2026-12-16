@@ -35,9 +35,14 @@ public class RemoveMemberSubcommand implements Subcommand {
             com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "storage_unavailable");
             return true;
         }
+        if (storage.bankExists(args[0]) && !BankAccess.isOwner(storage, sender, args[0])) {
+            com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "no_permission");
+            return true;
+        }
+
         OfflinePlayer player = Bukkit.getOfflinePlayer(args[1]);
         storage.removeBankMember(args[0], player.getUniqueId());
-        com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "removed_member", Map.of("player", player.getName(), "name", args[0]));
+        com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "removed_member", Map.of("player", player.getName() == null ? args[1] : player.getName(), "name", args[0]));
         return true;
     }
 }
