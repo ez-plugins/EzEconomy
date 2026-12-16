@@ -7,6 +7,12 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ## [Unreleased]
 
+---
+
+## [3.3.1] - 2026-12-16
+
+**For developers only.** The plugin itself behaves the same as 3.3.0, so servers already on 3.3.0 do not need to update. If you are on an older version, read the 3.3.0 notes before upgrading.
+
 ### Fixed
 
 - JitPack builds work again. They ran on Java 17, which cannot read the Java 25 class files of the Paper API.
