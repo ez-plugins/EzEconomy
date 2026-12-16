@@ -7,6 +7,11 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ## [Unreleased]
 
+### Fixed
+
+- JitPack builds work again. They ran on Java 17, which cannot read the Java 25 class files of the Paper API.
+- The developer docs pointed to a Maven dependency that does not exist. They now use the JitPack coordinates.
+
 ---
 
 ## [3.3.0] - 2026-12-16

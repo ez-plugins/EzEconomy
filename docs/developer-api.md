@@ -23,13 +23,32 @@ EzEconomy exposes a versioned public API under `com.skyblockexp.ezeconomy.api`.
 
 ### Maven dependency
 
+EzEconomy is published through [JitPack](https://jitpack.io/#ez-plugins/EzEconomy). Replace `VERSION` with a release tag newer than `v3.3.0`, or with a commit hash. Tags up to `v3.3.0` may not build on JitPack.
+
 ```xml
+<repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+</repository>
+
 <dependency>
-    <groupId>com.skyblockexp</groupId>
-    <artifactId>ezeconomy-api</artifactId>
-    <version>3.3.0</version>
+    <groupId>com.github.ez-plugins.EzEconomy</groupId>
+    <artifactId>ezeconomy-bukkit</artifactId>
+    <version>VERSION</version>
     <scope>provided</scope>
 </dependency>
+```
+
+Gradle:
+
+```groovy
+repositories {
+    maven { url 'https://jitpack.io' }
+}
+
+dependencies {
+    compileOnly 'com.github.ez-plugins.EzEconomy:ezeconomy-bukkit:VERSION'
+}
 ```
 
 ### Basic usage
