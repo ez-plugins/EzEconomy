@@ -50,8 +50,7 @@ EzEconomy is built for performance, flexibility, and ease of use. Highlights inc
 - **/ezeconomy reload**: Reload plugin configuration (`ezeconomy.admin`)
 - **/ezeconomy reload messages**: Reload only the message file (`ezeconomy.admin`)
 - **/ezeconomy database info**: Show database connection info (`ezeconomy.admin`)
-- **/ezeconomy database test**: Test the database connection (`ezeconomy.admin`)
-- **/ezeconomy database reset**: Reset all database tables (DANGEROUS) (`ezeconomy.admin`)
+- **/ezeconomy database**: Show the storage type and connection status (`ezeconomy.database`)
 - **/tax**: Removed — tax functionality moved to EzTax (<https://modrinth.com/plugin/eztax>)
 
 ---

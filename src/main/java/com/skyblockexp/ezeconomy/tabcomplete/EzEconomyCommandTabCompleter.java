@@ -17,7 +17,7 @@ public class EzEconomyCommandTabCompleter implements TabCompleter {
             "cleanup", "dailyreset", "reload", "reloadmessages", "database", "spool"
     );
     private static final List<String> DATABASE_SUBS = Arrays.asList(
-            "info", "test", "reset"
+            "info"
     );
         private static final List<String> SPOOL_SUBS = Arrays.asList(
             "size", "replay"

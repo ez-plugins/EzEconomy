@@ -1,9 +1,7 @@
 package com.skyblockexp.ezeconomy.command;
 
 import com.skyblockexp.ezeconomy.command.ezeconomy.CleanupSubcommand;
-import com.skyblockexp.ezeconomy.command.ezeconomy.DatabaseResetSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.DatabaseSubcommand;
-import com.skyblockexp.ezeconomy.command.ezeconomy.DatabaseTestSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.DailyResetSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.ReloadMessagesSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.ReloadSubcommand;
@@ -39,7 +37,7 @@ public class EzEconomyCommand implements CommandExecutor {
         this.subcommands.put("dailyreset", new DailyResetSubcommand(plugin, dailyRewardManager));
         this.subcommands.put("reload", new ReloadSubcommand(plugin));
         this.subcommands.put("reloadmessages", new ReloadMessagesSubcommand(plugin));
-        // Single database subcommand handles info, test, and reset
+        // Shows the storage type and connection status
         this.subcommands.put("database", new DatabaseSubcommand(plugin));
         this.subcommands.put("spool", new SpoolSubcommand(plugin));
     }
@@ -63,7 +61,7 @@ public class EzEconomyCommand implements CommandExecutor {
             subArgs = Arrays.copyOfRange(subArgs, 1, subArgs.length);
         }
 
-        // All database subcommands handled by DatabaseSubcommand
+        // Database information
         if (subcommandKey.equals("database")) {
             Subcommand subcommand = subcommands.get("database");
             if (subcommand != null) {
