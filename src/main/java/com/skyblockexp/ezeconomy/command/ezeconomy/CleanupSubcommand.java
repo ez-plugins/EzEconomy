@@ -9,7 +9,6 @@ import com.skyblockexp.ezeconomy.storage.SQLiteStorageProvider;
 import com.skyblockexp.ezeconomy.storage.YMLStorageProvider;
 import org.bukkit.command.CommandSender;
 
-import java.io.File;
 import java.util.Map;
 import java.util.Set;
 
@@ -29,10 +28,6 @@ public class CleanupSubcommand implements Subcommand {
             com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "no_permission");
             return true;
         }
-        if (args.length < 1 || !args[0].equalsIgnoreCase("confirm")) {
-            sender.sendMessage(com.skyblockexp.ezeconomy.util.MessageUtils.color(plugin, "&eThis will remove orphaned UUIDs (player files with no known player) from storage. Type /ezeconomy cleanup confirm to proceed."));
-            return true;
-        }
         Object storage = plugin.getStorageOrWarn();
         Set<String> orphaned = new java.util.HashSet<>();
         // Preview orphaned entries/files
@@ -49,24 +44,19 @@ public class CleanupSubcommand implements Subcommand {
             com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "cleanup_preview_empty");
         } else {
             com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "cleanup_preview", Map.of("entries", String.join(", ", orphaned)));
-            com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "cleanup_confirm");
         }
+        // Deleting is irreversible: show what would go and wait for the confirmation.
+        if (args.length < 1 || !args[0].equalsIgnoreCase("confirm")) {
+            if (!orphaned.isEmpty()) {
+                com.skyblockexp.ezeconomy.util.MessageUtils.send(sender, plugin, "cleanup_confirm");
+            }
+            return true;
+        }
+
         // Actual cleanup
         Set<String> removed = new java.util.HashSet<>();
         if (storage instanceof YMLStorageProvider) {
-            YMLStorageProvider yml = (YMLStorageProvider) storage;
-            File dataFolder = plugin.getDataFolder();
-            File[] files = dataFolder.listFiles((dir, name) -> name.endsWith(".yml"));
-            if (files != null) {
-                for (File file : files) {
-                    String fname = file.getName();
-                    if (orphaned.contains(fname)) {
-                        if (file.delete()) {
-                            removed.add(fname);
-                        }
-                    }
-                }
-            }
+            removed = ((YMLStorageProvider) storage).cleanupOrphanedPlayers();
         } else if (storage instanceof MySQLStorageProvider) {
             removed = ((MySQLStorageProvider) storage).cleanupOrphanedPlayers();
         } else if (storage instanceof SQLiteStorageProvider) {

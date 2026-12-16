@@ -24,11 +24,11 @@ import com.skyblockexp.ezeconomy.api.storage.models.Transaction;
 
 public class YMLStorageProvider implements StorageProvider {
     private final File dataFolder;
+    /** Guards every read-modify-write of the data files. Never held while firing events. */
+    private final Object fileLock = new Object();
     private final String namingScheme;
     private final EzEconomyPlugin plugin;
     private final YamlConfiguration dbConfig;
-    private final Map<UUID, Object> playerLocks = new ConcurrentHashMap<>();
-    private final Map<String, Object> bankLocks = new ConcurrentHashMap<>();
 
     public YMLStorageProvider(EzEconomyPlugin plugin, YamlConfiguration dbConfig) {
         this.plugin = plugin;
@@ -85,11 +85,11 @@ public class YMLStorageProvider implements StorageProvider {
     }
 
     private Object getPlayerLock(UUID uuid) {
-        return playerLocks.computeIfAbsent(uuid, key -> new Object());
+        return fileLock;
     }
 
     private Object getBankLock(String name) {
-        return bankLocks.computeIfAbsent(name, key -> new Object());
+        return fileLock;
     }
 
     private void savePlayerData(UUID uuid, YamlConfiguration data) {
@@ -125,8 +125,10 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(uuid, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadPlayerData(uuid);
-                    return pdata.getDouble("balances." + currency, 0.0);
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadPlayerData(uuid);
+                        return pdata.getDouble("balances." + currency, 0.0);
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -153,15 +155,17 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(uuid, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadPlayerData(uuid);
-                    String name = pdata.getString("name", null);
-                    String display = pdata.getString("displayName", null);
-                    if (name == null) {
-                        org.bukkit.OfflinePlayer of = org.bukkit.Bukkit.getOfflinePlayer(uuid);
-                        name = of != null && of.getName() != null ? of.getName() : uuid.toString();
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadPlayerData(uuid);
+                        String name = pdata.getString("name", null);
+                        String display = pdata.getString("displayName", null);
+                        if (name == null) {
+                            org.bukkit.OfflinePlayer of = org.bukkit.Bukkit.getOfflinePlayer(uuid);
+                            name = of != null && of.getName() != null ? of.getName() : uuid.toString();
+                        }
+                        if (display == null) display = name;
+                        return new com.skyblockexp.ezeconomy.dto.EconomyPlayer(uuid, name, display);
                     }
-                    if (display == null) display = name;
-                    return new com.skyblockexp.ezeconomy.dto.EconomyPlayer(uuid, name, display);
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -195,18 +199,20 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(uuid, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    File file = getPlayerFile(uuid);
-                    if (file.exists()) return true;
-                    File[] files = dataFolder.listFiles((dir, name) -> name.endsWith(".yml"));
-                    if (files == null) return false;
-                    for (File f : files) {
-                        try {
-                            YamlConfiguration pdata = YamlConfiguration.loadConfiguration(f);
-                            String stored = pdata.getString("uuid");
-                            if (stored != null && stored.equalsIgnoreCase(uuid.toString())) return true;
-                        } catch (Exception ignored) {}
+                    synchronized (fileLock) {
+                        File file = getPlayerFile(uuid);
+                        if (file.exists()) return true;
+                        File[] files = dataFolder.listFiles((dir, name) -> name.endsWith(".yml"));
+                        if (files == null) return false;
+                        for (File f : files) {
+                            try {
+                                YamlConfiguration pdata = YamlConfiguration.loadConfiguration(f);
+                                String stored = pdata.getString("uuid");
+                                if (stored != null && stored.equalsIgnoreCase(uuid.toString())) return true;
+                            } catch (Exception ignored) {}
+                        }
+                        return false;
                     }
-                    return false;
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -241,10 +247,12 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(uuid, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadPlayerData(uuid);
-                    pdata.set("balances." + currency, amount);
-                    savePlayerData(uuid, pdata);
-                    return;
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadPlayerData(uuid);
+                        pdata.set("balances." + currency, amount);
+                        savePlayerData(uuid, pdata);
+                        return;
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -273,14 +281,16 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(uuid, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadPlayerData(uuid);
-                    double balance = pdata.getDouble("balances." + currency, 0.0);
-                    if (!(balance >= amount)) {
-                        return false;
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadPlayerData(uuid);
+                        double balance = pdata.getDouble("balances." + currency, 0.0);
+                        if (!(balance >= amount)) {
+                            return false;
+                        }
+                        pdata.set("balances." + currency, balance - amount);
+                        savePlayerData(uuid, pdata);
+                        return true;
                     }
-                    pdata.set("balances." + currency, balance - amount);
-                    savePlayerData(uuid, pdata);
-                    return true;
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -313,11 +323,13 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(uuid, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadPlayerData(uuid);
-                    double balance = pdata.getDouble("balances." + currency, 0.0);
-                    pdata.set("balances." + currency, balance + amount);
-                    savePlayerData(uuid, pdata);
-                    return;
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadPlayerData(uuid);
+                        double balance = pdata.getDouble("balances." + currency, 0.0);
+                        pdata.set("balances." + currency, balance + amount);
+                        savePlayerData(uuid, pdata);
+                        return;
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -468,13 +480,15 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadPlayerData(owner);
-                    if (pdata.isConfigurationSection("banks." + name)) return false;
-                    pdata.set("banks." + name + ".balances.dollar", 0.0); // default currency
-                    pdata.set("banks." + name + ".owners", java.util.List.of(owner.toString()));
-                    pdata.set("banks." + name + ".members", new java.util.ArrayList<String>());
-                    savePlayerData(owner, pdata);
-                    return true;
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadPlayerData(owner);
+                        if (pdata.isConfigurationSection("banks." + name)) return false;
+                        pdata.set("banks." + name + ".balances.dollar", 0.0); // default currency
+                        pdata.set("banks." + name + ".owners", java.util.List.of(owner.toString()));
+                        pdata.set("banks." + name + ".members", new java.util.ArrayList<String>());
+                        savePlayerData(owner, pdata);
+                        return true;
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -502,16 +516,18 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    File file = findBankOwnerFile(name);
-                    if (file == null) return false;
-                    YamlConfiguration pdata = YamlConfiguration.loadConfiguration(file);
-                    if (!pdata.isConfigurationSection("banks." + name)) return false;
-                    pdata.set("banks." + name, null);
-                    try {
-                        pdata.save(file);
-                    } catch (IOException ignored) {
+                    synchronized (fileLock) {
+                        File file = findBankOwnerFile(name);
+                        if (file == null) return false;
+                        YamlConfiguration pdata = YamlConfiguration.loadConfiguration(file);
+                        if (!pdata.isConfigurationSection("banks." + name)) return false;
+                        pdata.set("banks." + name, null);
+                        try {
+                            pdata.save(file);
+                        } catch (IOException ignored) {
+                        }
+                        return true;
                     }
-                    return true;
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -542,7 +558,9 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    return findBankOwnerFile(name) != null;
+                    synchronized (fileLock) {
+                        return findBankOwnerFile(name) != null;
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -564,9 +582,11 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return 0.0;
-                    return pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadBankData(name);
+                        if (pdata == null) return 0.0;
+                        return pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -590,11 +610,13 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return;
-                    pdata.set("banks." + name + ".balances." + currency, amount);
-                    saveBankData(name, pdata);
-                    return;
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadBankData(name);
+                        if (pdata == null) return;
+                        pdata.set("banks." + name + ".balances." + currency, amount);
+                        saveBankData(name, pdata);
+                        return;
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -612,57 +634,7 @@ public class YMLStorageProvider implements StorageProvider {
 
     @Override
     public boolean tryWithdrawBank(String name, String currency, double amount) {
-        com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
-        UUID bankId = UUID.nameUUIDFromBytes(name.getBytes());
-        if (lm != null) {
-            String token = null;
-            try {
-                token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
-                if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return false;
-                    double balance = pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
-
-                    BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW);
-                    EventDispatcher.fireSync(plugin, pre);
-                    if (pre.isCancelled()) return false;
-
-                    if (!(balance >= amount)) return false;
-                    pdata.set("banks." + name + ".balances." + currency, balance - amount);
-                    saveBankData(name, pdata);
-
-                    BankPostTransactionEvent post = new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(balance), BigDecimal.valueOf(balance - amount));
-                    EventDispatcher.fireSync(plugin, post);
-                    return true;
-                }
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            } finally {
-                if (token != null) lm.release(bankId, token);
-            }
-        }
-        synchronized (getBankLock(name)) {
-            YamlConfiguration pdata = loadBankData(name);
-            if (pdata == null) return false;
-            double balance = pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
-
-            boolean bankingEnabled = plugin.getConfig().getBoolean("banking.enabled", true);
-            if (bankingEnabled) {
-                BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW);
-                EventDispatcher.fireSync(plugin, pre);
-                if (pre.isCancelled()) return false;
-            }
-
-            if (!(balance >= amount)) return false;
-            pdata.set("banks." + name + ".balances." + currency, balance - amount);
-            saveBankData(name, pdata);
-
-            if (bankingEnabled) {
-                BankPostTransactionEvent post = new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(balance), BigDecimal.valueOf(balance - amount));
-                EventDispatcher.fireSync(plugin, post);
-            }
-            return true;
-        }
+        return changeBankBalance(name, currency, amount, TransactionType.BANK_WITHDRAW);
     }
 
     @Override
@@ -684,53 +656,44 @@ public class YMLStorageProvider implements StorageProvider {
     }
 
     private boolean applyBankDeposit(String name, String currency, double amount) {
+        return changeBankBalance(name, currency, amount, TransactionType.BANK_DEPOSIT);
+    }
+
+    private boolean changeBankBalance(String name, String currency, double amount, TransactionType type) {
+        if (!bankExists(name)) return false;
+        BigDecimal value = BigDecimal.valueOf(amount);
+        BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, value, type);
+        EventDispatcher.fireSync(plugin, pre);
+        if (pre.isCancelled()) return false;
+
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
         UUID bankId = UUID.nameUUIDFromBytes(name.getBytes());
-        if (lm != null) {
-            String token = null;
-            try {
+        String token = null;
+        double before;
+        double after;
+        try {
+            if (lm != null) {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
-                if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return false;
-                    double balance = pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
-
-                    BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT);
-                    EventDispatcher.fireSync(plugin, pre);
-                    if (pre.isCancelled()) return false;
-
-                    pdata.set("banks." + name + ".balances." + currency, balance + amount);
-                    saveBankData(name, pdata);
-
-                    BankPostTransactionEvent post = new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(balance), BigDecimal.valueOf(balance + amount));
-                    EventDispatcher.fireSync(plugin, post);
-                    return true;
-                }
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            } finally {
-                if (token != null) lm.release(bankId, token);
             }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
         }
-        synchronized (getBankLock(name)) {
-            YamlConfiguration pdata = loadBankData(name);
-            if (pdata == null) return false;
-            double balance = pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
-            boolean bankingEnabled = plugin.getConfig().getBoolean("banking.enabled", true);
-            if (bankingEnabled) {
-                BankPreTransactionEvent pre = new BankPreTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT);
-                EventDispatcher.fireSync(plugin, pre);
-                if (pre.isCancelled()) return false;
+        try {
+            synchronized (fileLock) {
+                YamlConfiguration pdata = loadBankData(name);
+                if (pdata == null) return false;
+                before = pdata.getDouble("banks." + name + ".balances." + currency, 0.0);
+                if (type == TransactionType.BANK_WITHDRAW && !(before >= amount)) return false;
+                after = type == TransactionType.BANK_WITHDRAW ? before - amount : before + amount;
+                pdata.set("banks." + name + ".balances." + currency, after);
+                saveBankData(name, pdata);
             }
-
-            pdata.set("banks." + name + ".balances." + currency, balance + amount);
-            saveBankData(name, pdata);
-
-            if (bankingEnabled) {
-                BankPostTransactionEvent post = new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(balance), BigDecimal.valueOf(balance + amount));
-                EventDispatcher.fireSync(plugin, post);
-            }
+        } finally {
+            if (token != null) lm.release(bankId, token);
         }
+
+        EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, value, type, true,
+                BigDecimal.valueOf(before), BigDecimal.valueOf(after)));
         return true;
     }
 
@@ -759,10 +722,12 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return false;
-                    java.util.List<String> owners = pdata.getStringList("banks." + name + ".owners");
-                    return owners.contains(uuid.toString());
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadBankData(name);
+                        if (pdata == null) return false;
+                        java.util.List<String> owners = pdata.getStringList("banks." + name + ".owners");
+                        return owners.contains(uuid.toString());
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -787,10 +752,12 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return false;
-                    java.util.List<String> members = pdata.getStringList("banks." + name + ".members");
-                    return members.contains(uuid.toString());
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadBankData(name);
+                        if (pdata == null) return false;
+                        java.util.List<String> members = pdata.getStringList("banks." + name + ".members");
+                        return members.contains(uuid.toString());
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -815,14 +782,16 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return false;
-                    java.util.List<String> members = pdata.getStringList("banks." + name + ".members");
-                    if (members.contains(uuid.toString())) return false;
-                    members.add(uuid.toString());
-                    pdata.set("banks." + name + ".members", members);
-                    saveBankData(name, pdata);
-                    return true;
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadBankData(name);
+                        if (pdata == null) return false;
+                        java.util.List<String> members = pdata.getStringList("banks." + name + ".members");
+                        if (members.contains(uuid.toString())) return false;
+                        members.add(uuid.toString());
+                        pdata.set("banks." + name + ".members", members);
+                        saveBankData(name, pdata);
+                        return true;
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -851,14 +820,16 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    if (pdata == null) return false;
-                    java.util.List<String> members = pdata.getStringList("banks." + name + ".members");
-                    if (!members.contains(uuid.toString())) return false;
-                    members.remove(uuid.toString());
-                    pdata.set("banks." + name + ".members", members);
-                    saveBankData(name, pdata);
-                    return true;
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadBankData(name);
+                        if (pdata == null) return false;
+                        java.util.List<String> members = pdata.getStringList("banks." + name + ".members");
+                        if (!members.contains(uuid.toString())) return false;
+                        members.remove(uuid.toString());
+                        pdata.set("banks." + name + ".members", members);
+                        saveBankData(name, pdata);
+                        return true;
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -887,17 +858,19 @@ public class YMLStorageProvider implements StorageProvider {
             try {
                 token = lm.acquire(bankId, plugin.getConfig().getLong("redis.ttl-ms", 5000), plugin.getConfig().getLong("redis.retry-ms", 50), plugin.getConfig().getInt("redis.max-attempts", 100));
                 if (token != null) {
-                    YamlConfiguration pdata = loadBankData(name);
-                    java.util.Set<UUID> set = new java.util.HashSet<>();
-                    if (pdata == null) return set;
-                    java.util.List<String> members = pdata.getStringList("banks." + name + ".members");
-                    for (String s : members) {
-                        try {
-                            set.add(UUID.fromString(s));
-                        } catch (IllegalArgumentException ignored) {
+                    synchronized (fileLock) {
+                        YamlConfiguration pdata = loadBankData(name);
+                        java.util.Set<UUID> set = new java.util.HashSet<>();
+                        if (pdata == null) return set;
+                        java.util.List<String> members = pdata.getStringList("banks." + name + ".members");
+                        for (String s : members) {
+                            try {
+                                set.add(UUID.fromString(s));
+                            } catch (IllegalArgumentException ignored) {
+                            }
                         }
+                        return set;
                     }
-                    return set;
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -977,32 +950,9 @@ public class YMLStorageProvider implements StorageProvider {
      */
     public java.util.Set<String> cleanupOrphanedPlayers() {
         java.util.Set<String> removed = new java.util.HashSet<>();
-        File[] files = dataFolder.listFiles((dir, name) -> name.endsWith(".yml"));
-        if (files != null) {
-            for (File file : files) {
-                String fname = file.getName();
-                String namePart = fname.replace(".yml", "");
-                boolean isOrphaned = false;
-                try {
-                    java.util.UUID.fromString(namePart);
-                    // If it's a UUID, check if player exists
-                    OfflinePlayer player = Bukkit.getOfflinePlayer(java.util.UUID.fromString(namePart));
-                    if (player == null || player.getName() == null) {
-                        isOrphaned = true;
-                    }
-                } catch (IllegalArgumentException ex) {
-                    // If not UUID, assume username
-                    @SuppressWarnings("deprecation")
-                    OfflinePlayer player = Bukkit.getOfflinePlayer(namePart);
-                    if (player == null || player.getName() == null) {
-                        isOrphaned = true;
-                    }
-                }
-                if (isOrphaned) {
-                    if (file.delete()) {
-                        removed.add(fname);
-                    }
-                }
+        for (String fileName : previewOrphanedPlayers()) {
+            if (new File(dataFolder, fileName).delete()) {
+                removed.add(fileName);
             }
         }
         return removed;
@@ -1014,7 +964,7 @@ public class YMLStorageProvider implements StorageProvider {
     @Override
     public void insertPendingNotification(UUID targetUuid, String message) {
         File notifFile = new File(dataFolder, "pending_notifications.yml");
-        synchronized (playerLocks.computeIfAbsent(targetUuid, k -> new Object())) {
+        synchronized (fileLock) {
             try {
                 YamlConfiguration cfg = notifFile.exists() ? YamlConfiguration.loadConfiguration(notifFile) : new YamlConfiguration();
                 String key = targetUuid.toString();
@@ -1033,7 +983,7 @@ public class YMLStorageProvider implements StorageProvider {
         File notifFile = new File(dataFolder, "pending_notifications.yml");
         java.util.List<String> messages = new java.util.ArrayList<>();
         if (!notifFile.exists()) return messages;
-        synchronized (playerLocks.computeIfAbsent(targetUuid, k -> new Object())) {
+        synchronized (fileLock) {
             try {
                 YamlConfiguration cfg = YamlConfiguration.loadConfiguration(notifFile);
                 String key = targetUuid.toString();
@@ -1059,19 +1009,30 @@ public class YMLStorageProvider implements StorageProvider {
         File[] files = dataFolder.listFiles((dir, name) -> name.endsWith(".yml"));
         if (files != null) {
             for (File file : files) {
-                String fname = file.getName();
-                String namePart = fname.replace(".yml", "");
-                try {
-                    java.util.UUID.fromString(namePart);
-                } catch (IllegalArgumentException ex) {
-                    @SuppressWarnings("deprecation")
-                    OfflinePlayer player = Bukkit.getOfflinePlayer(namePart);
-                    if (player == null || player.getName() == null) {
-                        orphaned.add(fname);
-                    }
+                if (isOrphanedPlayerFile(file)) {
+                    orphaned.add(file.getName());
                 }
             }
         }
         return orphaned;
+    }
+
+    /**
+     * A file is orphaned when it belongs to a UUID the server has no player for. Files that
+     * cannot be tied to a UUID (shared files such as pending notifications) and files that
+     * hold banks are always kept.
+     */
+    private boolean isOrphanedPlayerFile(File file) {
+        YamlConfiguration data = YamlConfiguration.loadConfiguration(file);
+        org.bukkit.configuration.ConfigurationSection banks = data.getConfigurationSection("banks");
+        if (banks != null && !banks.getKeys(false).isEmpty()) {
+            return false;
+        }
+        String id = data.getString("uuid", file.getName().replace(".yml", ""));
+        try {
+            return Bukkit.getOfflinePlayer(UUID.fromString(id)).getName() == null;
+        } catch (IllegalArgumentException notAPlayerFile) {
+            return false;
+        }
     }
 }
