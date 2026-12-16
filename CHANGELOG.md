@@ -9,6 +9,17 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ---
 
+## [3.3.1] - 2026-12-16
+
+**For developers only.** The plugin itself behaves the same as 3.3.0, so servers already on 3.3.0 do not need to update. If you are on an older version, read the 3.3.0 notes before upgrading.
+
+### Fixed
+
+- JitPack builds work again. They ran on Java 17, which cannot read the Java 25 class files of the Paper API.
+- The developer docs pointed to a Maven dependency that does not exist. They now use the JitPack coordinates.
+
+---
+
 ## [3.3.0] - 2026-12-16
 
 **Security release: update as soon as you can.** It closes ways to take, create or lose money, including one that let any player empty any bank.

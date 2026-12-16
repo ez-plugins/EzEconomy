@@ -23,25 +23,49 @@ EzEconomy exposes a versioned public API under `com.skyblockexp.ezeconomy.api`.
 
 ### Maven dependency
 
+EzEconomy is published through [JitPack](https://jitpack.io/#ez-plugins/EzEconomy). The version is the release tag, including the `v`. Use `v3.3.1` or newer: some older tags do not build on JitPack.
+
 ```xml
+<repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+</repository>
+
 <dependency>
-    <groupId>com.skyblockexp</groupId>
-    <artifactId>ezeconomy-api</artifactId>
-    <version>3.3.0</version>
+    <groupId>com.github.ez-plugins.EzEconomy</groupId>
+    <artifactId>ezeconomy-bukkit</artifactId>
+    <version>v3.3.1</version>
     <scope>provided</scope>
 </dependency>
 ```
 
+Gradle:
+
+```groovy
+repositories {
+    maven { url 'https://jitpack.io' }
+}
+
+dependencies {
+    compileOnly 'com.github.ez-plugins.EzEconomy:ezeconomy-bukkit:v3.3.1'
+}
+```
+
 ### Basic usage
 
+Add `depend: [EzEconomy]` (or `softdepend`) to your `plugin.yml`, then:
+
 ```java
-StorageProvider storage = EzEconomyAPI.getStorage();
+EzEconomyPlugin ezEconomy = (EzEconomyPlugin) Bukkit.getPluginManager().getPlugin("EzEconomy");
+EzEconomyAPI api = new EzEconomyAPI(ezEconomy.getStorageOrWarn());
 
 // Deposit funds
-storage.deposit(playerUuid, "dollar", new BigDecimal("100"));
+api.deposit(playerUuid, "dollar", 100.0);
 
 // Get balance
-BigDecimal balance = storage.getBalance(playerUuid, "dollar");
+double balance = api.getBalance(playerUuid, "dollar").getBalance();
 ```
+
+Call `getStorageOrWarn()` each time you need the storage rather than keeping the API object: it first writes any balance changes still waiting from Vault.
 
 See [API Guide](api/README) for full examples, event listeners, and multi-currency usage.
