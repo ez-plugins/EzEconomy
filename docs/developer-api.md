@@ -53,14 +53,19 @@ dependencies {
 
 ### Basic usage
 
+Add `depend: [EzEconomy]` (or `softdepend`) to your `plugin.yml`, then:
+
 ```java
-StorageProvider storage = EzEconomyAPI.getStorage();
+EzEconomyPlugin ezEconomy = (EzEconomyPlugin) Bukkit.getPluginManager().getPlugin("EzEconomy");
+EzEconomyAPI api = new EzEconomyAPI(ezEconomy.getStorageOrWarn());
 
 // Deposit funds
-storage.deposit(playerUuid, "dollar", new BigDecimal("100"));
+api.deposit(playerUuid, "dollar", 100.0);
 
 // Get balance
-BigDecimal balance = storage.getBalance(playerUuid, "dollar");
+double balance = api.getBalance(playerUuid, "dollar").getBalance();
 ```
+
+Call `getStorageOrWarn()` each time you need the storage rather than keeping the API object: it first writes any balance changes still waiting from Vault.
 
 See [API Guide](api/README) for full examples, event listeners, and multi-currency usage.
