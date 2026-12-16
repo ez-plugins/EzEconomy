@@ -9,15 +9,16 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class BaltopCommand implements CommandExecutor {
     private final EzEconomyPlugin plugin;
     private static final int DEFAULT_TOP = 10;
     private static final int PAGE_SIZE = 10;
+    private final com.skyblockexp.ezeconomy.service.RankingCache rankings;
 
     public BaltopCommand(EzEconomyPlugin plugin) {
         this.plugin = plugin;
+        this.rankings = new com.skyblockexp.ezeconomy.service.RankingCache(plugin);
     }
 
     @Override
@@ -64,10 +65,7 @@ public class BaltopCommand implements CommandExecutor {
             MessageUtils.send(sender, plugin, "storage_unavailable");
             return true;
         }
-        Map<UUID, Double> balances = storage.getAllBalances(currency);
-        List<Map.Entry<UUID, Double>> sorted = balances.entrySet().stream()
-                .sorted(Map.Entry.<UUID, Double>comparingByValue().reversed())
-                .collect(Collectors.toList());
+        List<Map.Entry<UUID, Double>> sorted = rankings.ranking(storage, currency);
         if (usePaging) {
             int totalEntries = sorted.size();
             int totalPages = (int) Math.ceil(totalEntries / (double) PAGE_SIZE);

@@ -17,19 +17,29 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 - `/bank addmember` and `removemember` are limited to the bank's owner (or `ezeconomy.bank.admin`).
 - The `/bank deposit <amount>` shorthand no longer pays into another player's bank that carries your name.
 - Player-renamed chests are no longer treated as plugin menus, and the confirm button checks the pay permission.
+- SQLite no longer duplicates money: deposits still waiting to be written were counted twice. The batched writer is removed.
+- YML storage no longer loses money when wallet and bank writes happen at the same time.
+- Bank deposits and withdrawals on SQLite and MySQL fire the bank events again, so other plugins can cancel them.
 
 ### Added
 
+- `baltop.cache-seconds` (default 10): `/baltop` and ranking placeholders reuse the ranking instead of reading every balance each time.
 - `PlayerPayPlayerEvent#setFee` / `setFeeRecipient` / `getCurrency`, so plugins can add a fee or tax to player payments ([#211](https://github.com/ez-plugins/EzEconomy/issues/211)).
 - `pay.use_vault` option (off by default) to send default-currency player payments through the registered Vault economy.
 - A `PostTransactionEvent` of type `PAY` after every successful player payment, with `getCurrency`, `getFee` and `getFeeRecipient`.
 
 ### Changed
 
+- `/ezeconomy cleanup` only lists what it would delete; `/ezeconomy cleanup confirm` deletes it.
+- `/ezeconomy database test` and `reset` are removed from help, tab completion and docs. They were never wired up.
 - `/pay *` and `/payall` now fire `PlayerPayPlayerEvent` for each recipient, so listeners can cancel or charge them.
 
 ### Fixed
 
+- Balance arithmetic is exact for decimal amounts, so 0.30 minus 0.10 leaves a spendable 0.20 (not MongoDB).
+- A currency conversion or payment whose credit throws now returns the money.
+- `/ezeconomy cleanup` on YML looks in the data folder and keeps files that hold banks.
+- Currency ids with capitals work in `/balance` and show their symbol.
 - `/bank deposit` is available to players with `ezeconomy.user.bank.deposit` (granted by default), not only operators.
 - A bank deposit that is refused, or aimed at a bank that does not exist, no longer takes the money (YML and MongoDB).
 - Amounts with trailing text such as `1O00` are rejected instead of being read as `1`.

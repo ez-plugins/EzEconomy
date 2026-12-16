@@ -134,6 +134,11 @@ performance:
 
 # Note: MySQL performance tuning defaults have been moved under `performance.mysql` above.
 
+# Leaderboard (/baltop and ranking placeholders)
+baltop:
+  # Seconds a ranking is reused before every balance is read again (0 disables)
+  cache-seconds: 10
+
 # Presentation settings for money formatting. These settings affect only
 # how amounts are shown to players and in integrations (placeholders, GUIs,
 # chat). Monetary storage and arithmetic remain unchanged.

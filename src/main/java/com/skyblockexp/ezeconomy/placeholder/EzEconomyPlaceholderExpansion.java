@@ -22,6 +22,8 @@ public class EzEconomyPlaceholderExpansion extends PlaceholderExpansion {
         return "Shadow48402";
     }
 
+    private com.skyblockexp.ezeconomy.service.RankingCache rankings;
+
     @Override
     @NotNull
     public String getIdentifier() {
@@ -184,10 +186,11 @@ public class EzEconomyPlaceholderExpansion extends PlaceholderExpansion {
             return null;
         }
 
-        java.util.Map<java.util.UUID, Double> balances = context.storage.getAllBalances(context.preferredCurrency);
-        java.util.List<java.util.Map.Entry<java.util.UUID, Double>> sorted = balances.entrySet().stream()
-                .sorted(java.util.Map.Entry.<java.util.UUID, Double>comparingByValue().reversed())
-                .toList();
+        if (rankings == null) {
+            rankings = new com.skyblockexp.ezeconomy.service.RankingCache(context.plugin);
+        }
+        java.util.List<java.util.Map.Entry<java.util.UUID, Double>> sorted =
+                rankings.ranking(context.storage, context.preferredCurrency);
         if (rank > sorted.size()) {
             return null;
         }
