@@ -25,7 +25,7 @@ public class CurrencyFormatter {
             // No per-currency config: honour money-format (pattern, locale, symbol)
             return formatAmountOnly(amount, currency);
         }
-        String key = currency.toLowerCase();
+        String key = configKey(currency);
         String symbol = cfg.getString("multi-currency.currencies." + key + ".symbol", "");
         int decimals = cfg.getInt("multi-currency.currencies." + key + ".decimals", 2);
 
@@ -113,8 +113,8 @@ public class CurrencyFormatter {
 
         // Allow per-currency overrides for enabled/threshold
         if (currency != null && cfg.getConfigurationSection("multi-currency.currencies") != null) {
-            String enabledKey = "multi-currency.currencies." + currency.toLowerCase() + ".short.enabled";
-            String thresholdKey = "multi-currency.currencies." + currency.toLowerCase() + ".short.threshold";
+            String enabledKey = "multi-currency.currencies." + configKey(currency) + ".short.enabled";
+            String thresholdKey = "multi-currency.currencies." + configKey(currency) + ".short.threshold";
             if (cfg.contains(enabledKey)) {
                 enabled = cfg.getBoolean(enabledKey, enabled);
             }
@@ -135,7 +135,7 @@ public class CurrencyFormatter {
             decimals = cfg.getInt("money-format.compact.precision", decimals);
         }
         if (currency != null && cfg.getConfigurationSection("multi-currency.currencies") != null) {
-            String perKey = "multi-currency.currencies." + currency.toLowerCase() + ".short.decimals";
+            String perKey = "multi-currency.currencies." + configKey(currency) + ".short.decimals";
             if (cfg.contains(perKey)) {
                 decimals = cfg.getInt(perKey, decimals);
             }
@@ -149,7 +149,7 @@ public class CurrencyFormatter {
         if (cfg.getConfigurationSection("multi-currency.currencies") == null) {
             return numeric;
         }
-        String key = currency.toLowerCase();
+        String key = configKey(currency);
         String symbol = cfg.getString("multi-currency.currencies." + key + ".symbol", "");
         String placement = cfg.getString("multi-currency.currencies." + key + ".symbol_placement", "suffix").toLowerCase();
         boolean prefix = placement.equals("prefix") || placement.equals("before");
@@ -186,10 +186,21 @@ public class CurrencyFormatter {
         return null;
     }
 
+    /** The configured spelling of a currency id, so ids like {@code HeadHunterXp} find their settings. */
+    private String configKey(String currency) {
+        var section = plugin.getConfig().getConfigurationSection("multi-currency.currencies");
+        if (section != null) {
+            for (String key : section.getKeys(false)) {
+                if (key.equalsIgnoreCase(currency)) return key;
+            }
+        }
+        return currency.toLowerCase();
+    }
+
     public String getCurrencySymbol(String currency) {
         if (currency == null) return "";
         var cfg = plugin.getConfig();
-        String key = currency.toLowerCase();
+        String key = configKey(currency);
         return cfg.getString("multi-currency.currencies." + key + ".symbol", "");
     }
 
