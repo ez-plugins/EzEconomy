@@ -43,13 +43,13 @@ Full command and permission list: [documentation](https://github.com/ez-plugins/
 
 "Where did my money go?" now has an answer. Every payment, bank deposit and withdrawal, `/eco` change, currency conversion and balance change made by other plugins through Vault is recorded with the other party and the balance afterwards. The history is stored in your configured storage backend.
 
-![Paged transaction history GUI](https://raw.githubusercontent.com/ez-plugins/EzEconomy/main/docs/assets/listing/history-gui.png)
+![Paged transaction history GUI](https://raw.githubusercontent.com/ez-plugins/EzEconomy/v3.x/docs/assets/listing/history-gui.png)
 
-![/balance history in chat](https://raw.githubusercontent.com/ez-plugins/EzEconomy/main/docs/assets/listing/history-chat.png)
+![/balance history in chat](https://raw.githubusercontent.com/ez-plugins/EzEconomy/v3.x/docs/assets/listing/history-chat.png)
 
 Staff can review any account with `/ezeconomy audit <player|*>` and undo a mistake with `/ezeconomy rollback <player> <time>`. Rollbacks show a preview first, never take a balance below zero, and are safe to repeat.
 
-![Audit log](https://raw.githubusercontent.com/ez-plugins/EzEconomy/main/docs/assets/listing/audit-chat.png)
+![Audit log](https://raw.githubusercontent.com/ez-plugins/EzEconomy/v3.x/docs/assets/listing/audit-chat.png)
 
 ## Installation
 
@@ -64,7 +64,7 @@ Staff can review any account with `/ezeconomy audit <player|*>` and undo a mista
 
 ## EzEconomy vs EssentialsX and XConomy: benchmark
 
-![Benchmark: deposit time per operation](https://raw.githubusercontent.com/ez-plugins/EzEconomy/main/docs/assets/listing/benchmark.png)
+![Benchmark: deposit time per operation](https://raw.githubusercontent.com/ez-plugins/EzEconomy/v3.x/docs/assets/listing/benchmark.png)
 
 Average deposit time per operation (lower is better), EzEconomy 3.1.2:
 
