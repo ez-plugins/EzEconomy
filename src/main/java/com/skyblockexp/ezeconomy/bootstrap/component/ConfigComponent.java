@@ -77,11 +77,30 @@ public class ConfigComponent implements BootstrapComponent {
         }
         FileConfiguration fallback = YamlConfiguration.loadConfiguration(fallbackFile);
 
+        // The language files in the data folder are written once and never updated, so a server that was
+        // upgraded would show "Missing message" for every key added since. Keys the file lacks now come
+        // from the copy bundled in the jar; anything present in the file (server edits) still wins.
+        applyBundledDefaults(selected, plugin.getResource("languages/" + language + ".yml"));
+        applyBundledDefaults(fallback, plugin.getResource("languages/en.yml"));
+
         plugin.setMessagesConfig(selected);
         plugin.setMessageProvider(new MessageProvider(selected, fallback, language));
 
         // Apply global debug flag to Jaloquent's internal logger
         JaloquentConfig.enableLogging(plugin.isDebugEnabled());
+    }
+
+    /**
+     * Makes {@code bundled} (a language file from the jar, may be null) supply every key that
+     * {@code target} does not have. Closes the stream.
+     */
+    public static void applyBundledDefaults(FileConfiguration target, java.io.InputStream bundled) {
+        if (bundled == null) return;
+        try (java.io.Reader reader = new java.io.InputStreamReader(bundled, java.nio.charset.StandardCharsets.UTF_8)) {
+            target.setDefaults(YamlConfiguration.loadConfiguration(reader));
+        } catch (IOException ex) {
+            // Keep working with just the file on disk.
+        }
     }
 
     /** 0.012 was the shipped euro to gem rate; with rounding, converting back at 80 could turn a profit. */

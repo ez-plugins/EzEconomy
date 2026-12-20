@@ -104,8 +104,10 @@ final class VaultPayments {
 
     private static <T> T onMainThread(EzEconomyPlugin plugin, Callable<T> task) {
         try {
-            if (plugin.getServer().isPrimaryThread()) return task.call();
-            return PlatformScheduler.callSync(plugin, task);
+            // Payments record their own PAY ledger entries; keep the Vault hook from adding SHOP duplicates.
+            Callable<T> quiet = () -> com.skyblockexp.ezeconomy.service.ledger.LedgerContext.callSuppressed(task);
+            if (plugin.getServer().isPrimaryThread()) return quiet.call();
+            return PlatformScheduler.callSync(plugin, quiet);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException e) {

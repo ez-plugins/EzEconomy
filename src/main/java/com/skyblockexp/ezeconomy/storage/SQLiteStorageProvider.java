@@ -189,6 +189,17 @@ public class SQLiteStorageProvider implements StorageProvider {
 
     // --- Public API: StorageProvider interface ---
     @Override
+    public com.skyblockexp.ezeconomy.api.ledger.LedgerStore ledgerStore(int maxEntriesPerAccount) {
+        // The connection is shared with every other query of this provider, so the store uses the same lock.
+        return new com.skyblockexp.ezeconomy.storage.ledger.SqlLedgerStore(
+                new com.skyblockexp.ezeconomy.storage.ledger.SqlLedgerStore.ConnectionSource() {
+                    @Override public Connection acquire() { return connection; }
+                    @Override public void release(Connection c) { /* shared connection stays open */ }
+                },
+                com.skyblockexp.ezeconomy.storage.ledger.SqlLedgerStore.Dialect.SQLITE, maxEntriesPerAccount, lock);
+    }
+
+    @Override
     public java.util.List<Transaction> getTransactions(java.util.UUID uuid, String currency) {
         java.util.List<Transaction> transactions = new java.util.ArrayList<>();
         synchronized (lock) {

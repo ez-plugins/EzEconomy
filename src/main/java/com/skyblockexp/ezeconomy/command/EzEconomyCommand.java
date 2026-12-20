@@ -1,6 +1,8 @@
 package com.skyblockexp.ezeconomy.command;
 
+import com.skyblockexp.ezeconomy.command.ezeconomy.AuditSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.CleanupSubcommand;
+import com.skyblockexp.ezeconomy.command.ezeconomy.RollbackSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.DatabaseSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.DailyResetSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.ReloadMessagesSubcommand;
@@ -40,6 +42,8 @@ public class EzEconomyCommand implements CommandExecutor {
         // Shows the storage type and connection status
         this.subcommands.put("database", new DatabaseSubcommand(plugin));
         this.subcommands.put("spool", new SpoolSubcommand(plugin));
+        this.subcommands.put("audit", new AuditSubcommand(plugin));
+        this.subcommands.put("rollback", new RollbackSubcommand(plugin));
     }
 
     @Override

@@ -9,6 +9,21 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ---
 
+## [3.4.0] - 2026-12-19
+
+New features for staff and players: a transaction history, an audit log and rollback. No config changes are required; the new `ledger` section in `config.yml` is optional.
+
+### Fixed
+
+- Messages added by a new version (for example the history messages) showed as "Missing message" on servers upgraded from an older version, because the language files in the data folder are never rewritten. Missing keys now fall back to the copy bundled in the jar; edited messages are kept.
+
+### Added
+
+- Audit log and rollback for staff. `/ezeconomy audit <player|*> [page] [filter] [currency] [since:<time>] [by:<name>]` shows the ledger of one or all accounts, and `/ezeconomy rollback <player> <time> [confirm]` previews, then undoes, a player's recorded changes in that time window. Rollbacks are ledger entries themselves (`rollback`), never take a balance below zero, and are safe to repeat. New permissions `ezeconomy.audit` and `ezeconomy.rollback` (op).
+- Transaction history. `/balance history [page] [pay|bank|admin|shop|conversion|all] [currency]` shows your own ledger, `/eco history <player> ...` shows another player's, and the History button in the `/eco` GUI is now paged with a category filter. Payments, `/eco give|take|set`, bank deposits and withdrawals, currency conversions and balance changes made by other plugins through Vault are recorded with the other party and the balance afterwards. New permissions `ezeconomy.history` (default: everyone) and `ezeconomy.eco.history`; new `ledger` section in `config.yml`. The history is stored in the configured storage backend (SQLite, MySQL, MongoDB or YML), so servers sharing a database share the history. Vault changes name the calling plugin, conversions show the rate, and payments show fees and cross-currency amounts. See `docs/feature/transaction-history.md`.
+
+---
+
 ## [3.3.1] - 2026-12-16
 
 **For developers only.** The plugin itself behaves the same as 3.3.0, so servers already on 3.3.0 do not need to update. If you are on an older version, read the 3.3.0 notes before upgrading.

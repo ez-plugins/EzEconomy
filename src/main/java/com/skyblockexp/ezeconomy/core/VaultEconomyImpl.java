@@ -192,6 +192,31 @@ public class VaultEconomyImpl implements Economy {
     }
 
     public EconomyResponse withdrawPlayer(OfflinePlayer player, double amount, String currency) {
+        EconomyResponse response = withdrawPlayerInternal(player, amount, currency);
+        recordLedger(player, currency, -amount, response);
+        return response;
+    }
+
+    public EconomyResponse depositPlayer(OfflinePlayer player, double amount, String currency) {
+        EconomyResponse response = depositPlayerInternal(player, amount, currency);
+        recordLedger(player, currency, amount, response);
+        return response;
+    }
+
+    /** Logs a successful change made through Vault (shops, jobs, quests, ...) as SHOP in the ledger. */
+    private void recordLedger(OfflinePlayer player, String currency, double signedAmount, EconomyResponse response) {
+        if (response == null || !response.transactionSuccess()) return;
+        if (com.skyblockexp.ezeconomy.service.ledger.LedgerContext.isSuppressed()) return;
+        try {
+            plugin.getLedgerService().record(player.getUniqueId(), currency, BigDecimal.valueOf(signedAmount),
+                    BigDecimal.valueOf(response.balance), com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.SHOP,
+                    plugin.resolveCallingPlugin());
+        } catch (RuntimeException ignored) {
+            // The ledger must never make a Vault call fail.
+        }
+    }
+
+    private EconomyResponse withdrawPlayerInternal(OfflinePlayer player, double amount, String currency) {
         if (!isValidAmount(amount)) {
             return failure("Invalid amount");
         }
@@ -227,7 +252,7 @@ public class VaultEconomyImpl implements Economy {
         return depositPlayer(player, amount, plugin.getDefaultCurrency());
     }
 
-    public EconomyResponse depositPlayer(OfflinePlayer player, double amount, String currency) {
+    private EconomyResponse depositPlayerInternal(OfflinePlayer player, double amount, String currency) {
         if (!isValidAmount(amount)) {
             return failure("Invalid amount");
         }

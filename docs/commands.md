@@ -13,6 +13,7 @@ Permissions shown in parentheses are required to run the command. Commands witho
 | `/balance <currency>` | View your balance in the specified currency (player only). | - |
 | `/balance <player>` | View another player's balance. | `ezeconomy.balance.others` |
 | `/balance <player> <currency>` | View another player's balance in the specified currency. | `ezeconomy.balance.others` |
+| `/balance history [page] [pay\|bank\|admin\|shop\|conversion\|all] [currency]` | View your transaction history. See [Transaction history](feature/transaction-history.md). | `ezeconomy.history` |
 | `/baltop [amount]` | View the top balances. | - |
 | `/pay <player\|*> <amount>` | Send money to another player or all players (`*`). | `ezeconomy.pay` (all: `ezeconomy.payall` if enabled) |
 | `/currency [currency]` | View or set your preferred currency. | `ezeconomy.currency` |
@@ -20,6 +21,9 @@ Permissions shown in parentheses are required to run the command. Commands witho
 | `/eco give <player> <amount> [currency]` | Add funds to a player. Optional currency (multi-currency). | `ezeconomy.eco.give` (or `ezeconomy.eco`) |
 | `/eco take <player> <amount> [currency]` | Remove funds from a player. Optional currency (multi-currency). | `ezeconomy.eco.take` (or `ezeconomy.eco`) |
 | `/eco set <player> <amount> [currency]` | Set a player's balance. Optional currency (multi-currency). | `ezeconomy.eco.set` (or `ezeconomy.eco`) |
+| `/eco history <player> [page] [filter] [currency]` | View a player's transaction history. | `ezeconomy.eco.history` (or `ezeconomy.eco`) |
+| `/ezeconomy audit <player\|*> [page] [filter] [currency] [since:<time>] [by:<name>]` | Audit log of one or all accounts. See [Transaction history](feature/transaction-history.md). | `ezeconomy.audit` |
+| `/ezeconomy rollback <player> <time> [confirm]` | Preview or apply a rollback of a player's recorded changes. | `ezeconomy.rollback` |
 | `/eco gui` | Open the administrative economy GUI (if enabled). | `ezeconomy.eco.gui` (or `ezeconomy.eco`) |
 
 ## Bank Commands

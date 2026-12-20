@@ -78,6 +78,18 @@ public interface StorageProvider {
     List<Transaction> getTransactions(UUID uuid, String currency);
 
     /**
+     * Returns where this provider keeps the per-account transaction history (see {@code /balance history}),
+     * so the history lives in the same database as the balances and is shared by every server using it.
+     * Providers that do not override this get the plugin's built-in file ledger.
+     *
+     * @param maxEntriesPerAccount retention: the oldest entries of an account are dropped beyond this
+     * @return the store, or {@code null} to use the built-in file ledger
+     */
+    default com.skyblockexp.ezeconomy.api.ledger.LedgerStore ledgerStore(int maxEntriesPerAccount) {
+        return null;
+    }
+
+    /**
      * Attempts to withdraw an amount from a player's balance for a currency.
      * @param uuid Player UUID
      * @param currency Currency identifier

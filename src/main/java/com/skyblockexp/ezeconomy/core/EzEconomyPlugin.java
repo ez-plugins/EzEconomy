@@ -51,6 +51,7 @@ public class EzEconomyPlugin extends JavaPlugin {
     private com.skyblockexp.ezeconomy.service.metrics.TransactionMetricsService transactionMetricsService;
     private com.skyblockexp.ezeconomy.service.format.CurrencyFormatter currencyFormatter;
     private com.skyblockexp.ezeconomy.service.storage.StorageConfigLoader storageConfigLoader;
+    private volatile com.skyblockexp.ezeconomy.service.ledger.LedgerService ledgerService;
 
     
 
@@ -96,6 +97,10 @@ public class EzEconomyPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (this.ledgerService != null) {
+            this.ledgerService.shutdown();
+            this.ledgerService = null;
+        }
         if (this.bootstrap != null) {
             this.bootstrap.stop();
         } else {
@@ -281,6 +286,69 @@ public class EzEconomyPlugin extends JavaPlugin {
     public com.skyblockexp.ezeconomy.service.format.CurrencyFormatter getCurrencyFormatter() {
         if (currencyFormatter == null) currencyFormatter = new com.skyblockexp.ezeconomy.service.format.CurrencyFormatter(this);
         return currencyFormatter;
+    }
+
+    /**
+     * Per-account transaction history. Created on first use; controlled by {@code ledger.enabled}
+     * and {@code ledger.max-entries-per-account} in config.yml.
+     */
+    public synchronized com.skyblockexp.ezeconomy.service.ledger.LedgerService getLedgerService() {
+        if (ledgerService == null) {
+            boolean enabled = getConfig().getBoolean("ledger.enabled", true);
+            int max = getConfig().getInt("ledger.max-entries-per-account", 1000);
+            java.nio.file.Path legacyDir = new java.io.File(getDataFolder(), "ledger").toPath();
+            com.skyblockexp.ezeconomy.api.ledger.LedgerStore legacy =
+                    new com.skyblockexp.ezeconomy.storage.ledger.FileLedgerStore(legacyDir, max);
+            ledgerService = new com.skyblockexp.ezeconomy.service.ledger.DefaultLedgerService(
+                    () -> resolveLedgerStore(max, legacy), legacy, legacyDir, getLogger(), enabled);
+        }
+        return ledgerService;
+    }
+
+    private volatile com.skyblockexp.ezeconomy.service.ledger.CallerResolver callerResolver;
+
+    /**
+     * Name of the plugin whose code is calling right now, for ledger lines of changes made through
+     * Vault. {@code null} when unknown or when {@code ledger.resolve-calling-plugin} is off.
+     */
+    public String resolveCallingPlugin() {
+        if (!getConfig().getBoolean("ledger.resolve-calling-plugin", true)) return null;
+        com.skyblockexp.ezeconomy.service.ledger.CallerResolver resolver = callerResolver;
+        if (resolver == null) {
+            resolver = new com.skyblockexp.ezeconomy.service.ledger.CallerResolver(type -> {
+                try {
+                    return org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(type).getName();
+                } catch (IllegalArgumentException | IllegalStateException notFromAPlugin) {
+                    return null;
+                }
+            }, java.util.Set.of(getName(), "Vault"));
+            callerResolver = resolver;
+        }
+        try {
+            return resolver.resolve();
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private com.skyblockexp.ezeconomy.api.storage.StorageProvider ledgerStoreOwner;
+    private com.skyblockexp.ezeconomy.api.ledger.LedgerStore ledgerStore;
+
+    /**
+     * The ledger lives in the configured storage provider (SQLite, MySQL, MongoDB, YML or a custom one)
+     * so it shares the balances' database. Providers without a ledger of their own get the file ledger.
+     * The store is created once per provider, because stores keep state such as their schema check.
+     */
+    private synchronized com.skyblockexp.ezeconomy.api.ledger.LedgerStore resolveLedgerStore(
+            int max, com.skyblockexp.ezeconomy.api.ledger.LedgerStore fallback) {
+        com.skyblockexp.ezeconomy.api.storage.StorageProvider provider = getStorage();
+        if (provider == null) return fallback;
+        if (provider != ledgerStoreOwner) {
+            com.skyblockexp.ezeconomy.api.ledger.LedgerStore own = provider.ledgerStore(max);
+            ledgerStore = own != null ? own : fallback;
+            ledgerStoreOwner = provider;
+        }
+        return ledgerStore;
     }
 
     /**

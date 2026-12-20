@@ -32,6 +32,8 @@ public class BalanceTabCompleter implements TabCompleter {
                 res.addAll(PlayerNameSuggester.suggest(plugin, partial));
             }
 
+            if ("history".startsWith(partial) && sender.hasPermission("ezeconomy.history")) res.add("history");
+
             // suggest currencies
             var cfg = plugin.getConfig();
             if (cfg.isConfigurationSection("multi-currency.currencies")) {
@@ -40,6 +42,9 @@ public class BalanceTabCompleter implements TabCompleter {
                 }
             }
             return res;
+        }
+        if (args[0].equalsIgnoreCase("history") && sender.hasPermission("ezeconomy.history")) {
+            return historySuggestions(args[args.length - 1]);
         }
         if (args.length == 2) {
             if (!(sender.hasPermission("ezeconomy.user.balance.others") || sender.hasPermission("ezeconomy.balance.others"))) return Collections.emptyList();
@@ -54,5 +59,18 @@ public class BalanceTabCompleter implements TabCompleter {
             }
         }
         return Collections.emptyList();
+    }
+
+    private List<String> historySuggestions(String partial) {
+        String lower = partial.toLowerCase();
+        List<String> out = new ArrayList<>();
+        for (com.skyblockexp.ezeconomy.api.ledger.LedgerCategory c : com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.values()) {
+            if (c.name().toLowerCase().startsWith(lower)) out.add(c.name().toLowerCase());
+        }
+        if ("all".startsWith(lower)) out.add("all");
+        for (String currency : com.skyblockexp.ezeconomy.command.HistoryPresenter.configuredCurrencies(plugin)) {
+            if (currency.toLowerCase().startsWith(lower)) out.add(currency);
+        }
+        return out;
     }
 }

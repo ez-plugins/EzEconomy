@@ -14,11 +14,11 @@ loadbefore: [SweetPlayerMarket, SweetMail, PlayerTitle]
 commands:
   balance:
     description: Check your balance or another player's balance
-    usage: /balance [player] [currency]
+    usage: /balance [player] [currency] | /balance history [page] [filter]
     aliases: [bal]
   eco:
     description: Admin economy control (give, take, set)
-    usage: /eco <give|take|set> <player> <amount> [currency]
+    usage: /eco <give|take|set|history> <player> [amount] [currency]
   baltop:
     description: Show top player balances
     usage: /baltop [amount]
@@ -37,7 +37,7 @@ commands:
     usage: /currency [currency]
   ezeconomy:
     description: EzEconomy admin utilities
-    usage: /ezeconomy <cleanup|daily reset|reload|reload messages|database|spool>
+    usage: /ezeconomy <cleanup|daily reset|reload|reload messages|database|spool|audit|rollback>
 
 permissions:
   ezeconomy.payall:
@@ -48,6 +48,18 @@ permissions:
     default: op
   ezeconomy.eco:
     description: Allows using the /eco admin command (umbrella permission)
+    default: op
+  ezeconomy.audit:
+    description: Allows /ezeconomy audit (view the transaction history of any or every account)
+    default: op
+  ezeconomy.rollback:
+    description: Allows /ezeconomy rollback (undo a player's recorded changes since a point in time)
+    default: op
+  ezeconomy.history:
+    description: Allows /balance history (view your own transaction history)
+    default: true
+  ezeconomy.eco.history:
+    description: Allows /eco history <player> (view another player's transaction history)
     default: op
   ezeconomy.eco.give:
     description: Allows /eco give <player> <amount>

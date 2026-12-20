@@ -763,6 +763,13 @@ public class YMLStorageProvider implements StorageProvider {
     }
 
     @Override
+    public com.skyblockexp.ezeconomy.api.ledger.LedgerStore ledgerStore(int maxEntriesPerAccount) {
+        // Next to the balance files, so a YML server keeps everything in its own data folder.
+        return new com.skyblockexp.ezeconomy.storage.ledger.FileLedgerStore(
+                new File(dataFolder, "ledger").toPath(), maxEntriesPerAccount);
+    }
+
+    @Override
     public java.util.List<Transaction> getTransactions(java.util.UUID uuid, String currency) {
         java.util.List<Transaction> result = new java.util.ArrayList<>();
         try {

@@ -183,6 +183,17 @@ money-format:
     negative: "&c"             # legacy color code prefix for negative values
 
 # Pay command settings
+# Transaction history ("where did my money go"). One append-only file per account under
+# plugins/EzEconomy/ledger/, independent of the storage backend. Shown with /balance history,
+# /eco history <player> and the History button of the /eco GUI.
+ledger:
+  enabled: true
+  # Oldest entries are dropped once an account has more than this many.
+  max-entries-per-account: 1000
+  date-format: "yyyy-MM-dd HH:mm"
+  # Name the plugin behind a change made through Vault (a best guess from the call stack).
+  resolve-calling-plugin: true
+
 pay:
   # Confirmation threshold (amount >= threshold requires /pay confirm)
   confirmation:
