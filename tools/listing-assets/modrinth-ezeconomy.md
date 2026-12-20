@@ -1,13 +1,13 @@
-# EzEconomy â€“ Fast Minecraft Economy Plugin for Vault
+# EzEconomy – Fast Minecraft Economy Plugin for Vault
 
-**EzEconomy** is a modern **Minecraft economy plugin** and **Vault economy provider** for servers on **1.7.10 â€“ 1.21.1**. It supports **multi-currency**, **player banks**, **async caching** and **MySQL, SQLite, MongoDB or YML storage**. It is up to **50x faster than EssentialsX** in our benchmarks (see below) and works with every Vault-compatible plugin: shops, auctions, jobs, land claims and more.
+**EzEconomy** is a modern **Minecraft economy plugin** and **Vault economy provider** for servers on **1.7.10 – 1.21.1**. It supports **multi-currency**, **player banks**, **async caching** and **MySQL, SQLite, MongoDB or YML storage**. It is up to **50x faster than EssentialsX** in our benchmarks (see below) and works with every Vault-compatible plugin: shops, auctions, jobs, land claims and more.
 
-[![EzEconomy â€“ Minecraft economy plugin for Vault](https://i.ibb.co/jvx09srX/ez-economy-plugin-header.png)](https://github.com/ez-plugins/EzEconomy/blob/main/README.md)
+[![EzEconomy – Minecraft economy plugin for Vault](https://i.ibb.co/jvx09srX/ez-economy-plugin-header.png)](https://github.com/ez-plugins/EzEconomy/blob/main/README.md)
 
 [![Documentation](https://i.ibb.co/dskCvgLP/documentation-button-1.png)](https://github.com/ez-plugins/EzEconomy/blob/main/README.md)
 [![Discord support](https://i.ibb.co/Wpy2w1cH/support-button-1.png)](https://discord.gg/yWP95XfmBS)
 
-**Languages:** English, EspaÃ±ol, Nederlands, ä¸­æ–‡, FranÃ§ais
+**Languages:** English, Español, Nederlands, 中文, Français
 
 ---
 
@@ -60,7 +60,7 @@ Staff can review any account with `/ezeconomy audit <player|*>` and undo a mista
 
 ## PlaceholderAPI placeholders
 
-`%ezeconomy_balance%` Â· `%ezeconomy_balance_<currency>%` Â· `%ezeconomy_bank_<bank>%` Â· `%ezeconomy_top_<rank>%` Â· `%ezeconomy_currency%`
+`%ezeconomy_balance%` · `%ezeconomy_balance_<currency>%` · `%ezeconomy_bank_<bank>%` · `%ezeconomy_top_<rank>%` · `%ezeconomy_currency%`
 
 ## EzEconomy vs EssentialsX and XConomy: benchmark
 
@@ -70,8 +70,8 @@ Average deposit time per operation (lower is better), EzEconomy 3.1.2:
 
 | Plugin | Storage | Deposit avg (ms) | Balance avg (ms) | Slower than EzEconomy |
 |---|---|---:|---:|---:|
-| **EzEconomy** | SQLite | 0.008 | 0.003 | â€“ |
-| **EzEconomy** | MySQL | 0.009 | 0.004 | â€“ |
+| **EzEconomy** | SQLite | 0.008 | 0.003 | – |
+| **EzEconomy** | MySQL | 0.009 | 0.004 | – |
 | EssentialsX 2.21.1 | file | 0.483 | 0.005 | ~55x (deposit) |
 | XConomy 2.26.3 | SQLite | 0.109 | 0.080 | ~13x (deposit) |
 | XConomy 2.26.3 | MySQL | 0.164 | 0.192 | ~19x (deposit) |
