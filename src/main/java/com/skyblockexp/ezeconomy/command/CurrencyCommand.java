@@ -129,6 +129,11 @@ public class CurrencyCommand implements CommandExecutor {
 			long now = System.currentTimeMillis();
 			plugin.getTransactionMetricsService().logTransaction(new com.skyblockexp.ezeconomy.api.storage.models.Transaction(player.getUniqueId(), from, -usedSource.doubleValue(), now));
 			plugin.getTransactionMetricsService().logTransaction(new com.skyblockexp.ezeconomy.api.storage.models.Transaction(player.getUniqueId(), to, res.converted.doubleValue(), now));
+			String conversionDetails = usedSource.stripTrailingZeros().toPlainString() + " " + from + " -> "
+					+ res.converted.stripTrailingZeros().toPlainString() + " " + to
+					+ " (1 " + from + " = " + res.converted.divide(usedSource, 6, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + " " + to + ")";
+			com.skyblockexp.ezeconomy.service.ledger.LedgerRecorder.record(plugin, player.getUniqueId(), from, -usedSource.doubleValue(), com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.CONVERSION, to, conversionDetails);
+			com.skyblockexp.ezeconomy.service.ledger.LedgerRecorder.record(plugin, player.getUniqueId(), to, res.converted.doubleValue(), com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.CONVERSION, from, conversionDetails);
 			// Record conversion metric (converted amount in target currency)
 			try { plugin.getTransactionMetricsService().recordConversion(res.converted.doubleValue()); } catch (Throwable ignored) {}
 

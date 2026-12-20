@@ -3,6 +3,7 @@ package com.skyblockexp.ezeconomy.command;
 
 import com.skyblockexp.ezeconomy.command.eco.GiveSubcommand;
 import com.skyblockexp.ezeconomy.command.eco.GuiSubcommand;
+import com.skyblockexp.ezeconomy.command.eco.HistorySubcommand;
 import com.skyblockexp.ezeconomy.command.eco.SetSubcommand;
 import com.skyblockexp.ezeconomy.command.eco.TakeSubcommand;
 import com.skyblockexp.ezeconomy.command.Subcommand;
@@ -29,6 +30,7 @@ public class EcoCommand implements CommandExecutor {
         this.subcommands.put("give", new GiveSubcommand(plugin));
         this.subcommands.put("take", new TakeSubcommand(plugin));
         this.subcommands.put("set", new SetSubcommand(plugin));
+        this.subcommands.put("history", new HistorySubcommand(plugin));
     }
 
     @Override

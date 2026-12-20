@@ -22,12 +22,21 @@ public class EcoTabCompleter implements TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission("ezeconomy.eco")) return Collections.emptyList();
         if (args.length == 1) {
-            return Arrays.asList("give", "take", "set").stream()
+            return Arrays.asList("give", "take", "set", "history").stream()
                     .filter(s -> s.startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
         }
         if (args.length == 2) {
             return PlayerNameSuggester.suggest(plugin, args[1]);
+        }
+        if (args[0].equalsIgnoreCase("history") && args.length >= 3) {
+            String lower = args[args.length - 1].toLowerCase();
+            List<String> out = new ArrayList<>();
+            for (com.skyblockexp.ezeconomy.api.ledger.LedgerCategory c : com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.values()) {
+                if (c.name().toLowerCase().startsWith(lower)) out.add(c.name().toLowerCase());
+            }
+            if ("all".startsWith(lower)) out.add("all");
+            return out;
         }
         // suggest currency at position 4: /eco give <player> <amount> [currency]
         if (args.length == 4) {

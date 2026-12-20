@@ -29,6 +29,10 @@ public class BalanceCommand implements CommandExecutor {
             ? plugin.getConfig().getConfigurationSection("multi-currency.currencies").getValues(false)
             : java.util.Collections.emptyMap();
 
+        if (args.length >= 1 && args[0].equalsIgnoreCase("history") && !isConfigured(currencies, "history")) {
+            return showOwnHistory(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
+        }
+
         if (args.length == 0) {
             if (!(sender instanceof Player)) {
                 MessageUtils.send(sender, plugin, "only_players");
@@ -98,6 +102,26 @@ public class BalanceCommand implements CommandExecutor {
             return true;
         }
         MessageUtils.send(sender, plugin, "usage_balance");
+        return true;
+    }
+
+    /** {@code /balance history [page] [pay|bank|admin|shop|conversion|all] [currency]} */
+    private boolean showOwnHistory(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player)) {
+            MessageUtils.send(sender, plugin, "only_players");
+            return true;
+        }
+        if (!sender.hasPermission("ezeconomy.history")) {
+            MessageUtils.send(sender, plugin, "no_permission");
+            return true;
+        }
+        com.skyblockexp.ezeconomy.api.ledger.LedgerQuery query = HistoryArgs.parse(args, HistoryPresenter.configuredCurrencies(plugin));
+        if (query == null) {
+            MessageUtils.send(sender, plugin, "usage_history");
+            return true;
+        }
+        Player player = (Player) sender;
+        HistoryPresenter.show(plugin, sender, player.getUniqueId(), player.getName(), query);
         return true;
     }
 

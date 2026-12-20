@@ -68,6 +68,10 @@ public class GuiListener implements Listener {
                 MainGui.open(plugin, player);
                 return;
             }
+            if (action.startsWith("history:")) {
+                HistoryAction.open(plugin, player, action.substring("history:".length()));
+                return;
+            }
             if (action.startsWith("page:")) {
                 try {
                     int target = Integer.parseInt(action.substring("page:".length()));

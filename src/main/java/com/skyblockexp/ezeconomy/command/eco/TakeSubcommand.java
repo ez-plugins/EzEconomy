@@ -41,10 +41,13 @@ public class TakeSubcommand implements Subcommand {
         double amount = money.getAmount().doubleValue();
 
         if (args.length == 2) {
-            if (!plugin.getEconomy().withdrawPlayer(target, amount).transactionSuccess()) {
+            boolean withdrawn = com.skyblockexp.ezeconomy.service.ledger.LedgerContext.suppressed(
+                    () -> plugin.getEconomy().withdrawPlayer(target, amount).transactionSuccess());
+            if (!withdrawn) {
                 MessageUtils.send(sender, plugin, "not_enough_money");
                 return true;
             }
+            com.skyblockexp.ezeconomy.service.ledger.LedgerRecorder.record(plugin, target.getUniqueId(), plugin.getDefaultCurrency(), -amount, com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.ADMIN, sender.getName());
             MessageUtils.send(sender, plugin, "withdrew", Map.of("name", target.getName() == null ? args[0] : target.getName(), "amount", plugin.getCurrencyFormatter().formatPriceForMessage(amount, plugin.getDefaultCurrency())));
             return true;
         }
@@ -70,6 +73,7 @@ public class TakeSubcommand implements Subcommand {
             MessageUtils.send(sender, plugin, "not_enough_money");
             return true;
         }
+        com.skyblockexp.ezeconomy.service.ledger.LedgerRecorder.record(plugin, target.getUniqueId(), currency, -amount, com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.ADMIN, sender.getName());
         String amountWithSymbol = plugin.getCurrencyFormatter().formatPriceForMessage(amount, currency);
         MessageUtils.send(sender, plugin, "withdrew", Map.of("name", target.getName() == null ? args[0] : target.getName(), "amount", amountWithSymbol));
         return true;

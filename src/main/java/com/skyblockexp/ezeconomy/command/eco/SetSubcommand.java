@@ -58,7 +58,12 @@ public class SetSubcommand implements Subcommand {
             }
         }
 
+        double previous = storage.getBalance(target.getUniqueId(), currency);
         storage.setBalance(target.getUniqueId(), currency, amount);
+        com.skyblockexp.ezeconomy.service.ledger.LedgerRecorder.record(plugin, target.getUniqueId(), currency, amount - previous,
+                com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.ADMIN, sender.getName(),
+                "balance set from " + java.math.BigDecimal.valueOf(previous).stripTrailingZeros().toPlainString()
+                + " to " + java.math.BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString());
         String amountWithSymbol = plugin.getCurrencyFormatter().formatPriceForMessage(amount, currency);
         MessageUtils.send(sender, plugin, "set", Map.of("player", target.getName() == null ? args[0] : target.getName(), "balance", amountWithSymbol));
         return true;

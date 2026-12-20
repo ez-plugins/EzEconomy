@@ -28,6 +28,10 @@ Note: New installs should prefer the `ezeconomy.user.*` namespace (for example `
 | `ezeconomy.eco.give` | Allows `/eco give <player> <amount>`. | op |
 | `ezeconomy.eco.take` | Allows `/eco take <player> <amount>`. | op |
 | `ezeconomy.eco.set` | Allows `/eco set <player> <amount>`. | op |
+| `ezeconomy.audit` | Allows `/ezeconomy audit`. | op |
+| `ezeconomy.rollback` | Allows `/ezeconomy rollback`. | op |
+| `ezeconomy.eco.history` | Allows `/eco history <player>`. | op |
+| `ezeconomy.history` | Allows `/balance history` (own transaction history). | everyone |
 | `ezeconomy.eco.gui` | Allows opening the `/eco` GUI and using `/eco` to open user GUI when enabled. | everyone |
 | `ezeconomy.admin` | Run all `/ezeconomy` subcommands (reload, cleanup, database). | op |
 | `ezeconomy.payall.bypasswithdraw` | Use `/pay *` without funds being withdrawn from the sender. | op |

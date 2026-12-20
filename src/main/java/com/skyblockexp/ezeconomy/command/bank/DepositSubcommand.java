@@ -79,6 +79,9 @@ public class DepositSubcommand implements Subcommand {
             }
             return true;
         }
+        if (playerSender != null) {
+            com.skyblockexp.ezeconomy.service.ledger.LedgerRecorder.record(plugin, playerSender.getUniqueId(), currency, -amount, com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.BANK, bankName);
+        }
         String formattedAmount = plugin.getCurrencyFormatter().formatPriceForMessage(amount, currency);
         java.util.HashMap<String, String> placeholders = new java.util.HashMap<>();
         placeholders.put("name", bankName);

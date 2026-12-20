@@ -159,7 +159,8 @@ public class PaymentExecutor {
             firePostEvent(plugin, fromUuid, toUuid, currency, amountDecimal,
                     feeCharged ? fee : BigDecimal.ZERO, feeCharged ? feeRecipient : null,
                     moved.sourceAfter + debitAmount, moved.sourceAfter,
-                    moved.targetAfter - moved.creditAmount, moved.targetAfter);
+                    moved.targetAfter - moved.creditAmount, moved.targetAfter,
+                    recipientCurrency, moved.creditAmount);
 
             double creditAmount = moved.creditAmount;
             String payerDisplay = plugin.getCurrencyFormatter().formatPriceForMessage(netAmount, currency);
@@ -338,10 +339,65 @@ public class PaymentExecutor {
     static void firePostEvent(EzEconomyPlugin plugin, UUID from, UUID to, String currency, BigDecimal amount,
                               BigDecimal fee, UUID feeRecipient, double sourceBefore, double sourceAfter,
                               double targetBefore, double targetAfter) {
+        firePostEvent(plugin, from, to, currency, amount, fee, feeRecipient, sourceBefore, sourceAfter,
+                targetBefore, targetAfter, null, 0);
+    }
+
+    /**
+     * @param recipientCurrency currency the payee was credited in when it differs from {@code currency}, else null
+     * @param creditAmount      amount credited in {@code recipientCurrency}
+     */
+    static void firePostEvent(EzEconomyPlugin plugin, UUID from, UUID to, String currency, BigDecimal amount,
+                              BigDecimal fee, UUID feeRecipient, double sourceBefore, double sourceAfter,
+                              double targetBefore, double targetAfter, String recipientCurrency, double creditAmount) {
+        recordPayLedger(plugin, from, to, currency, amount, fee, feeRecipient,
+                sourceAfter, targetAfter, recipientCurrency, creditAmount);
         EventDispatcher.fireSync(plugin, new PostTransactionEvent(from, to, amount, TransactionType.PAY, true,
                 BigDecimal.valueOf(sourceBefore), BigDecimal.valueOf(sourceAfter),
                 BigDecimal.valueOf(targetBefore), BigDecimal.valueOf(targetAfter),
                 currency, fee, feeRecipient));
+    }
+
+    /** Writes both sides of a payment (and the fee, if any) to the ledger. Never throws. */
+    private static void recordPayLedger(EzEconomyPlugin plugin, UUID from, UUID to, String currency,
+                                        BigDecimal amount, BigDecimal fee, UUID feeRecipient,
+                                        double sourceAfter, double targetAfter,
+                                        String recipientCurrency, double creditAmount) {
+        try {
+            com.skyblockexp.ezeconomy.service.ledger.LedgerService ledger = plugin.getLedgerService();
+            if (!ledger.isEnabled()) return;
+            com.skyblockexp.ezeconomy.api.ledger.LedgerCategory pay = com.skyblockexp.ezeconomy.api.ledger.LedgerCategory.PAY;
+            String fromName = nameOf(from);
+            String toName = nameOf(to);
+            BigDecimal paid = amount.add(fee == null ? BigDecimal.ZERO : fee);
+            boolean hasFee = fee != null && fee.signum() > 0;
+            boolean converted = recipientCurrency != null && !recipientCurrency.equalsIgnoreCase(currency);
+            StringBuilder payerDetails = new StringBuilder();
+            if (hasFee) payerDetails.append("includes fee of ").append(fee.stripTrailingZeros().toPlainString());
+            if (converted) {
+                if (payerDetails.length() > 0) payerDetails.append("; ");
+                payerDetails.append("recipient got ").append(BigDecimal.valueOf(creditAmount).stripTrailingZeros().toPlainString())
+                        .append(' ').append(recipientCurrency);
+            }
+            ledger.record(from, currency, paid.negate(), BigDecimal.valueOf(sourceAfter), pay, toName,
+                    payerDetails.length() == 0 ? null : payerDetails.toString());
+            if (converted) {
+                ledger.record(to, recipientCurrency, BigDecimal.valueOf(creditAmount), BigDecimal.valueOf(targetAfter), pay, fromName,
+                        "sent as " + amount.stripTrailingZeros().toPlainString() + " " + currency);
+            } else {
+                ledger.record(to, currency, amount, BigDecimal.valueOf(targetAfter), pay, fromName);
+            }
+            if (feeRecipient != null && hasFee) {
+                ledger.record(feeRecipient, currency, fee, null, pay, fromName, "payment fee");
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Could not record payment in the ledger: " + ex);
+        }
+    }
+
+    private static String nameOf(UUID uuid) {
+        String name = Bukkit.getOfflinePlayer(uuid).getName();
+        return name == null ? uuid.toString() : name;
     }
 
     private static void notifyCrossServer(EzEconomyPlugin plugin, UUID recipientUuid,

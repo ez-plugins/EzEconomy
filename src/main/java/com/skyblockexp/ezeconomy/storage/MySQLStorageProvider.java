@@ -321,6 +321,21 @@ public class MySQLStorageProvider implements StorageProvider {
     }
 
     @Override
+    public com.skyblockexp.ezeconomy.api.ledger.LedgerStore ledgerStore(int maxEntriesPerAccount) {
+        return new com.skyblockexp.ezeconomy.storage.ledger.SqlLedgerStore(
+                new com.skyblockexp.ezeconomy.storage.ledger.SqlLedgerStore.ConnectionSource() {
+                    @Override public Connection acquire() throws SQLException {
+                        HikariDataSource pool = hotPathDataSource;
+                        return pool != null ? pool.getConnection() : connection;
+                    }
+                    @Override public void release(Connection c) {
+                        if (c != connection) { try { c.close(); } catch (SQLException ignored) { } }
+                    }
+                },
+                com.skyblockexp.ezeconomy.storage.ledger.SqlLedgerStore.Dialect.MYSQL, maxEntriesPerAccount, new Object());
+    }
+
+    @Override
     public java.util.List<Transaction> getTransactions(java.util.UUID uuid, String currency) {
         java.util.List<Transaction> transactions = new java.util.ArrayList<>();
         synchronized (lock) {

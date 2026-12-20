@@ -44,6 +44,7 @@ Keep only one EzEconomy Bukkit jar in your `plugins/` folder.
 - [Storage](docs/storage/storage.md): Storage backends and setup
 - [Features - Multi-currency](docs/feature/multi-currency.md): Configure multiple currencies
 - [Features - Banking](docs/feature/banking.md): In-plugin bank accounts and permissions
+- [Features - Transaction history](docs/feature/transaction-history.md): `/balance history`, `/eco history <player>` and the paged GUI
 - [Features - Money formatting](docs/feature/money-formatting.md): Presentation options, locales, compact formats, and placeholders
 - [Cross-server messaging](docs/feature/cross-server.md): Velocity, BungeeCord, and Redis cross-server transports
 - [Caching strategy](docs/feature/caching-strategy.md): `LOCAL`, `REDIS`, `BUNGEECORD`, `DATABASE` options

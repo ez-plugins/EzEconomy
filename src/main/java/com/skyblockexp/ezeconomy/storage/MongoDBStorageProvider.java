@@ -173,6 +173,11 @@ public class MongoDBStorageProvider implements StorageProvider {
     }
 
     @Override
+    public com.skyblockexp.ezeconomy.api.ledger.LedgerStore ledgerStore(int maxEntriesPerAccount) {
+        return new com.skyblockexp.ezeconomy.storage.ledger.MongoLedgerStore(() -> database, maxEntriesPerAccount);
+    }
+
+    @Override
     public java.util.List<com.skyblockexp.ezeconomy.api.storage.models.Transaction> getTransactions(java.util.UUID uuid, String currency) {
         List<Transaction> transactions = new ArrayList<>();
         synchronized (lock) {
