@@ -14,7 +14,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -26,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class SqlLedgerStore implements LedgerStore {
     public static final String TABLE = "ezeconomy_ledger";
     private static final int PRUNE_EVERY = 50;
+    private static final int ROWS_PER_INSERT = 100;
 
     /** Hands out connections; {@link #release} closes pooled ones and leaves a shared one open. */
     public interface ConnectionSource {
@@ -54,35 +58,53 @@ public final class SqlLedgerStore implements LedgerStore {
     }
 
     @Override
-    public void append(LedgerEntry e) throws IOException {
+    public void append(LedgerEntry entry) throws IOException {
+        appendAll(Collections.singletonList(entry));
+    }
+
+    /** One multi-row INSERT, so a burst costs one commit and not one per entry. */
+    @Override
+    public void appendAll(List<LedgerEntry> entries) throws IOException {
         synchronized (lock) {
             Connection c = null;
             try {
                 c = source.acquire();
                 ensureSchema(c);
-                try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + TABLE
-                        + " (account, currency, amount, balance_after, category, counterparty, details, ts)"
-                        + " VALUES (?,?,?,?,?,?,?,?)")) {
-                    ps.setString(1, e.getAccount().toString());
-                    ps.setString(2, e.getCurrency());
-                    ps.setString(3, e.getAmount().toPlainString());
-                    ps.setString(4, e.getBalanceAfter() == null ? null : e.getBalanceAfter().toPlainString());
-                    ps.setString(5, e.getCategory().name());
-                    ps.setString(6, e.getCounterparty());
-                    ps.setString(7, e.getDetails());
-                    ps.setLong(8, e.getTimestamp());
-                    ps.executeUpdate();
+                for (int from = 0; from < entries.size(); from += ROWS_PER_INSERT) {
+                    insert(c, entries.subList(from, Math.min(entries.size(), from + ROWS_PER_INSERT)));
                 }
                 // Trim in batches so a busy server does not run a DELETE for every entry.
-                if (appendsSincePrune.incrementAndGet() >= PRUNE_EVERY) {
+                if (appendsSincePrune.addAndGet(entries.size()) >= PRUNE_EVERY) {
                     appendsSincePrune.set(0);
-                    prune(c, e.getAccount());
+                    Set<UUID> accounts = new LinkedHashSet<>();
+                    for (LedgerEntry e : entries) accounts.add(e.getAccount());
+                    for (UUID account : accounts) prune(c, account);
                 }
             } catch (SQLException ex) {
                 throw new IOException("Could not write ledger entry", ex);
             } finally {
                 if (c != null) source.release(c);
             }
+        }
+    }
+
+    private static void insert(Connection c, List<LedgerEntry> rows) throws SQLException {
+        String values = String.join(",", Collections.nCopies(rows.size(), "(?,?,?,?,?,?,?,?)"));
+        try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + TABLE
+                + " (account, currency, amount, balance_after, category, counterparty, details, ts)"
+                + " VALUES " + values)) {
+            int i = 1;
+            for (LedgerEntry e : rows) {
+                ps.setString(i++, e.getAccount().toString());
+                ps.setString(i++, e.getCurrency());
+                ps.setString(i++, e.getAmount().toPlainString());
+                ps.setString(i++, e.getBalanceAfter() == null ? null : e.getBalanceAfter().toPlainString());
+                ps.setString(i++, e.getCategory().name());
+                ps.setString(i++, e.getCounterparty());
+                ps.setString(i++, e.getDetails());
+                ps.setLong(i++, e.getTimestamp());
+            }
+            ps.executeUpdate();
         }
     }
 

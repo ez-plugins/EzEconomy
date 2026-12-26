@@ -529,6 +529,11 @@ public class MongoDBStorageProvider implements StorageProvider {
 
     // --- Bank Methods ---
     @Override
+    public boolean supportsQueuedBankWrites() {
+        return true;
+    }
+
+    @Override
     public boolean createBank(String name, UUID owner) {
         synchronized (lock) {
             if (bankExists(name)) return false;

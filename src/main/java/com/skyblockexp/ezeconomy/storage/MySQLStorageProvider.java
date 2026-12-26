@@ -584,6 +584,11 @@ public class MySQLStorageProvider implements StorageProvider {
     }
 
     @Override
+    public boolean supportsQueuedBankWrites() {
+        return true;
+    }
+
+    @Override
     public com.skyblockexp.ezeconomy.storage.TransferResult transfer(UUID fromUuid, UUID toUuid, String currency, double debitAmount, double creditAmount) {
         if (!(debitAmount >= 0) || !(creditAmount >= 0)) {
             return com.skyblockexp.ezeconomy.storage.TransferResult.failure(getBalance(fromUuid, currency), getBalance(toUuid, currency));
@@ -836,6 +841,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     try {
                         List<BankModel> existing = bankRepo.query(BankModel.queryBuilder().whereEquals("name", name).build());
                         bankRepo.deleteWhere("name", name);
+                        existing.forEach(bank -> putCached(bankBalanceCacheKey(name, bank.getCurrency()), 0.0));
                         bankMemberRepo.deleteWhere("bank", name);
                         return !existing.isEmpty();
                     } catch (StorageException e) {
@@ -853,6 +859,7 @@ public class MySQLStorageProvider implements StorageProvider {
             try {
                 List<BankModel> existing = bankRepo.query(BankModel.queryBuilder().whereEquals("name", name).build());
                 bankRepo.deleteWhere("name", name);
+                existing.forEach(bank -> putCached(bankBalanceCacheKey(name, bank.getCurrency()), 0.0));
                 bankMemberRepo.deleteWhere("bank", name);
                 return !existing.isEmpty();
             } catch (StorageException e) {

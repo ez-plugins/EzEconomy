@@ -1,5 +1,11 @@
 package com.skyblockexp.ezeconomy.core;
 
+import com.skyblockexp.ezeconomy.api.events.BankPostTransactionEvent;
+import com.skyblockexp.ezeconomy.api.events.BankPreTransactionEvent;
+import com.skyblockexp.ezeconomy.api.events.TransactionType;
+import com.skyblockexp.ezeconomy.util.EventDispatcher;
+import java.util.function.DoubleSupplier;
+import java.util.function.Function;
 import com.skyblockexp.ezeconomy.api.storage.EconomyMutationResult;
 import com.skyblockexp.ezeconomy.api.storage.StorageProvider;
 import java.math.BigDecimal;
@@ -10,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
@@ -53,7 +60,8 @@ public class VaultEconomyImpl implements Economy {
     private final boolean fastVaultMutationsEnabled;
     private final long fastVaultMutationShutdownTimeoutMs;
     private final Map<String, Object> fastBalanceLocks = new ConcurrentHashMap<>();
-    private final Map<String, PendingPlayerBalanceWrite> pendingPlayerWrites = new ConcurrentHashMap<>();
+    private final Map<String, PendingWrite> pendingWrites = new ConcurrentHashMap<>();
+    private final Map<String, Object> fastWriteLocks = new ConcurrentHashMap<>();
     private final Object fastMutationExecutorLock = new Object();
     private volatile ExecutorService fastMutationExecutor;
 
@@ -311,6 +319,7 @@ public class VaultEconomyImpl implements Economy {
         if (!storage.bankExists(name)) {
             return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
+        flushBankWrites(name); // so a queued change cannot land on a later bank with this name
         boolean deleted = storage.deleteBank(name);
         if (!deleted) {
             return failure("Unable to delete bank");
@@ -326,10 +335,10 @@ public class VaultEconomyImpl implements Economy {
         if (storage == null) {
             return notSupported();
         }
-        if (!storage.bankExists(name)) {
+        if (!bankKnown(storage, name, plugin.getDefaultCurrency())) {
             return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
-        double balance = storage.getBankBalance(name, plugin.getDefaultCurrency());
+        double balance = currentBankBalance(storage, name, plugin.getDefaultCurrency());
         return new EconomyResponse(balance, balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
 
@@ -341,11 +350,11 @@ public class VaultEconomyImpl implements Economy {
         if (storage == null) {
             return notSupported();
         }
-        if (!storage.bankExists(name)) {
+        String currency = plugin.getDefaultCurrency();
+        if (!bankKnown(storage, name, currency)) {
             return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
-        String currency = plugin.getDefaultCurrency();
-        double balance = storage.getBankBalance(name, currency);
+        double balance = currentBankBalance(storage, name, currency);
         if (balance < amount) {
             return failure(INSUFFICIENT_FUNDS, balance);
         }
@@ -364,7 +373,7 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         String currency = plugin.getDefaultCurrency();
-        EconomyMutationResult result = storage.withdrawBankAndGetBalance(name, currency, amount);
+        EconomyMutationResult result = mutateBankBalance(storage, name, currency, amount, true);
         boolean success = result.isSuccess();
         double balance = result.getBalance();
         if (!success && "Bank does not exist".equalsIgnoreCase(result.getFailureReason())) {
@@ -388,7 +397,7 @@ public class VaultEconomyImpl implements Economy {
             return notSupported();
         }
         String currency = plugin.getDefaultCurrency();
-        EconomyMutationResult result = storage.depositBankAndGetBalance(name, currency, amount);
+        EconomyMutationResult result = mutateBankBalance(storage, name, currency, amount, false);
         if (!result.isSuccess() && "Bank does not exist".equalsIgnoreCase(result.getFailureReason())) {
             return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
@@ -532,16 +541,36 @@ public class VaultEconomyImpl implements Economy {
 
     /** The stored balance plus any Vault change that has not been written yet. */
     private double currentBalance(StorageProvider storage, UUID uuid, String currency) {
-        String key = balanceKey(uuid, currency);
+        return currentBalance(balanceKey(uuid, currency), () -> storage.getBalance(uuid, currency));
+    }
+
+    private double currentBankBalance(StorageProvider storage, String name, String currency) {
+        return currentBalance(bankKey(name, currency), () -> storage.getBankBalance(name, currency));
+    }
+
+    private double currentBalance(String key, DoubleSupplier stored) {
         synchronized (getFastBalanceLock(key)) {
-            return balanceWithPending(storage, uuid, currency, pendingPlayerWrites.get(key)).doubleValue();
+            return balanceWithPending(stored, pendingWrites.get(key)).doubleValue();
         }
     }
 
-    private static BigDecimal balanceWithPending(StorageProvider storage, UUID uuid, String currency,
-                                                 PendingPlayerBalanceWrite pending) {
-        BigDecimal stored = BigDecimal.valueOf(storage.getBalance(uuid, currency));
-        return pending == null ? stored : stored.add(pending.delta);
+    /** Call with the account's balance lock held. */
+    private static BigDecimal balanceWithPending(DoubleSupplier stored, PendingWrite pending) {
+        if (pending == null) {
+            return BigDecimal.valueOf(stored.getAsDouble());
+        }
+        if (pending.writing != null) {
+            // Storage may or may not hold this write yet, so do not read it: that would also
+            // make the server thread wait for the database.
+            return pending.stored.add(pending.writing).add(pending.delta);
+        }
+        pending.stored = BigDecimal.valueOf(stored.getAsDouble());
+        return pending.stored.add(pending.delta);
+    }
+
+    /** A queued change proves the bank exists, without waiting for the database. */
+    private boolean bankKnown(StorageProvider storage, String name, String currency) {
+        return pendingWrites.containsKey(bankKey(name, currency)) || storage.bankExists(name);
     }
 
     /**
@@ -554,18 +583,63 @@ public class VaultEconomyImpl implements Economy {
     }
 
     private EconomyMutationResult mutateFastPlayerBalance(StorageProvider storage, UUID uuid, String currency, double amount, boolean withdraw) {
-        String key = balanceKey(uuid, currency);
+        return queueChange(balanceKey(uuid, currency), currency + " for " + uuid,
+                () -> storage.getBalance(uuid, currency),
+                change -> change.signum() > 0
+                        ? storage.depositAndGetBalance(uuid, currency, change.doubleValue())
+                        : storage.withdrawAndGetBalance(uuid, currency, change.negate().doubleValue()),
+                amount, withdraw);
+    }
+
+    /**
+     * A Vault bank deposit or withdrawal. Queued like player changes when the provider allows it.
+     * Bank events still fire here, on the caller's thread, so a listener can refuse the change.
+     */
+    private EconomyMutationResult mutateBankBalance(StorageProvider storage, String name, String currency,
+                                                    double amount, boolean withdraw) {
+        String key = bankKey(name, currency);
+        if (!canUseFastVaultMutations(storage) || !storage.supportsQueuedBankWrites()) {
+            flushWrite(key);
+            return withdraw
+                    ? storage.withdrawBankAndGetBalance(name, currency, amount)
+                    : storage.depositBankAndGetBalance(name, currency, amount);
+        }
+        TransactionType type = withdraw ? TransactionType.BANK_WITHDRAW : TransactionType.BANK_DEPOSIT;
+        BigDecimal value = BigDecimal.valueOf(amount);
+        if (!EventDispatcher.fireSyncAndAllow(plugin, new BankPreTransactionEvent(name, null, value, type))) {
+            return EconomyMutationResult.failure(0.0, "Transaction cancelled");
+        }
+        if (!bankKnown(storage, name, currency)) {
+            return EconomyMutationResult.failure(0.0, BANK_DOES_NOT_EXIST);
+        }
+        EconomyMutationResult result = queueChange(key, currency + " in bank " + name,
+                () -> storage.getBankBalance(name, currency),
+                change -> EventDispatcher.withoutBankEvents(() -> change.signum() > 0
+                        ? storage.depositBankAndGetBalance(name, currency, change.doubleValue())
+                        : storage.withdrawBankAndGetBalance(name, currency, change.negate().doubleValue())),
+                amount, withdraw);
+        if (result.isSuccess()) {
+            BigDecimal after = BigDecimal.valueOf(result.getBalance());
+            BigDecimal before = withdraw ? after.add(value) : after.subtract(value);
+            EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, value, type, true, before, after));
+        }
+        return result;
+    }
+
+    private EconomyMutationResult queueChange(String key, String description, DoubleSupplier stored,
+                                              Function<BigDecimal, EconomyMutationResult> write,
+                                              double amount, boolean withdraw) {
         synchronized (getFastBalanceLock(key)) {
-            PendingPlayerBalanceWrite pending = pendingPlayerWrites.get(key);
-            BigDecimal current = balanceWithPending(storage, uuid, currency, pending);
+            PendingWrite pending = pendingWrites.get(key);
+            BigDecimal current = balanceWithPending(stored, pending);
             BigDecimal change = BigDecimal.valueOf(amount);
             if (withdraw && current.compareTo(change) < 0) {
                 return EconomyMutationResult.failure(current.doubleValue(), INSUFFICIENT_FUNDS);
             }
             if (withdraw) change = change.negate();
             if (pending == null) {
-                pendingPlayerWrites.put(key, new PendingPlayerBalanceWrite(storage, uuid, currency, change));
-                getFastMutationExecutor().execute(() -> flushPlayerBalanceWrite(key));
+                pendingWrites.put(key, new PendingWrite(description, write, current, change));
+                getFastMutationExecutor().execute(() -> flushWrite(key));
             } else {
                 pending.delta = pending.delta.add(change);
             }
@@ -581,45 +655,90 @@ public class VaultEconomyImpl implements Economy {
         return uuid.toString() + ':' + currency;
     }
 
+    private String bankKey(String name, String currency) {
+        return "bank:" + name + ':' + currency;
+    }
+
     /**
      * Writes all pending Vault changes now. Called before EzEconomy code uses storage directly, so it
      * does not act on a balance that is still missing a Vault change.
      */
     public void flushPendingWrites() {
-        for (String key : pendingPlayerWrites.keySet()) {
-            flushPlayerBalanceWrite(key);
+        for (String key : pendingWrites.keySet()) {
+            flushWrite(key);
         }
     }
 
-    private void flushPlayerBalanceWrite(String key) {
-        // Held during the write, so a reader never sees the change twice or not at all.
-        synchronized (getFastBalanceLock(key)) {
-            // Removed only after the write, so flushPendingWrites() also waits for one in progress.
-            PendingPlayerBalanceWrite write = pendingPlayerWrites.get(key);
-            if (write == null) {
-                return;
+    private void flushBankWrites(String name) {
+        String prefix = "bank:" + name + ':';
+        for (String key : pendingWrites.keySet()) {
+            if (key.startsWith(prefix)) {
+                flushWrite(key);
             }
-            if (write.delta.signum() == 0) {
-                pendingPlayerWrites.remove(key);
-                return;
+        }
+    }
+
+    private void flushWrite(String key) {
+        if (!pendingWrites.containsKey(key)) {
+            return;
+        }
+        // One write at a time per account, and flushPendingWrites() waits here for one in progress.
+        // The balance lock is not held during the write, so Vault calls never wait for the database.
+        synchronized (fastWriteLocks.computeIfAbsent(key, ignored -> new Object())) {
+            PendingWrite pending;
+            BigDecimal batch;
+            synchronized (getFastBalanceLock(key)) {
+                pending = pendingWrites.get(key);
+                if (pending == null) {
+                    return;
+                }
+                batch = pending.delta;
+                if (batch.signum() == 0) {
+                    pendingWrites.remove(key);
+                    return;
+                }
+                pending.writing = batch;
+                pending.delta = BigDecimal.ZERO;
             }
+            EconomyMutationResult result = null;
             try {
-                EconomyMutationResult result = write.delta.signum() > 0
-                        ? write.storage.depositAndGetBalance(write.uuid, write.currency, write.delta.doubleValue())
-                        : write.storage.withdrawAndGetBalance(write.uuid, write.currency, write.delta.negate().doubleValue());
+                result = pending.write.apply(batch);
                 if (!result.isSuccess()) {
-                    logFlushFailure(write, result.getFailureReason());
+                    logFlushFailure(pending, batch, result.getFailureReason());
                 }
             } catch (Throwable t) {
-                logFlushFailure(write, t.getMessage());
+                logFlushFailure(pending, batch, t.getMessage());
             }
-            pendingPlayerWrites.remove(key);
+            synchronized (getFastBalanceLock(key)) {
+                pending.writing = null;
+                if (result != null && result.isSuccess()) {
+                    pending.stored = BigDecimal.valueOf(result.getBalance());
+                }
+                if (pending.delta.signum() == 0) {
+                    pendingWrites.remove(key);
+                } else {
+                    scheduleFlush(key); // changes made while this write was running
+                }
+            }
         }
     }
 
-    private void logFlushFailure(PendingPlayerBalanceWrite write, String reason) {
-        plugin.getLogger().severe("[EzEconomy] Fast Vault balance flush failed, change of " + write.delta.toPlainString()
-                + " " + write.currency + " for " + write.uuid + " was not saved: " + reason);
+    /** During shutdown nothing is scheduled; shutdown() writes what is left itself. */
+    private void scheduleFlush(String key) {
+        ExecutorService executor = fastMutationExecutor;
+        if (executor == null) {
+            return;
+        }
+        try {
+            executor.execute(() -> flushWrite(key));
+        } catch (RejectedExecutionException ignored) {
+            // Shutting down.
+        }
+    }
+
+    private void logFlushFailure(PendingWrite pending, BigDecimal amount, String reason) {
+        plugin.getLogger().severe("[EzEconomy] Fast Vault balance flush failed, change of " + amount.toPlainString()
+                + " " + pending.description + " was not saved: " + reason);
     }
 
     private ExecutorService getFastMutationExecutor() {
@@ -656,23 +775,28 @@ public class VaultEconomyImpl implements Economy {
             if (!executor.awaitTermination(Math.max(1L, fastVaultMutationShutdownTimeoutMs), TimeUnit.MILLISECONDS)) {
                 plugin.getLogger().warning("[EzEconomy] Timed out waiting for fast Vault balance flush; forcing shutdown.");
                 executor.shutdownNow();
+                return;
             }
+            flushPendingWrites(); // changes queued behind the last write
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             executor.shutdownNow();
         }
     }
 
-    private static final class PendingPlayerBalanceWrite {
-        private final StorageProvider storage;
-        private final UUID uuid;
-        private final String currency;
-        private BigDecimal delta; // guarded by the balance lock of this account
+    private static final class PendingWrite {
+        private final String description;
+        private final Function<BigDecimal, EconomyMutationResult> write;
+        // The three amounts are guarded by the balance lock of this account.
+        private BigDecimal delta;      // not yet handed to storage
+        private BigDecimal writing;    // being written right now, or null
+        private BigDecimal stored;     // storage balance without "writing"
 
-        private PendingPlayerBalanceWrite(StorageProvider storage, UUID uuid, String currency, BigDecimal delta) {
-            this.storage = storage;
-            this.uuid = uuid;
-            this.currency = currency;
+        private PendingWrite(String description, Function<BigDecimal, EconomyMutationResult> write,
+                             BigDecimal stored, BigDecimal delta) {
+            this.description = description;
+            this.write = write;
+            this.stored = stored;
             this.delta = delta;
         }
     }
@@ -699,10 +823,10 @@ public class VaultEconomyImpl implements Economy {
         if (storage == null) {
             return notSupported();
         }
-        if (!storage.bankExists(name)) {
+        if (!bankKnown(storage, name, currency)) {
             return failure(BANK_DOES_NOT_EXIST, 0, name);
         }
-        double balance = storage.getBankBalance(name, currency);
+        double balance = currentBankBalance(storage, name, currency);
         return new EconomyResponse(balance, balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
 
@@ -714,6 +838,7 @@ public class VaultEconomyImpl implements Economy {
         if (storage == null) {
             return notSupported();
         }
+        flushWrite(bankKey(name, currency));
         EconomyMutationResult result = storage.depositBankAndGetBalance(name, currency, amount);
         if (!result.isSuccess() && "Bank does not exist".equalsIgnoreCase(result.getFailureReason())) {
             return failure(BANK_DOES_NOT_EXIST, 0, name);
@@ -733,6 +858,7 @@ public class VaultEconomyImpl implements Economy {
         if (storage == null) {
             return notSupported();
         }
+        flushWrite(bankKey(name, currency));
         EconomyMutationResult result = storage.withdrawBankAndGetBalance(name, currency, amount);
         boolean success = result.isSuccess();
         double balance = result.getBalance();

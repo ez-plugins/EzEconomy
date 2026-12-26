@@ -11,8 +11,12 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VaultEconomyFastMutationTest {
     private EzEconomyPlugin plugin;
@@ -76,7 +80,37 @@ class VaultEconomyFastMutationTest {
         assertEquals(0, storage.setBalanceCalls);
     }
 
+    /** A slow database write must not hold up the server thread on the next change to that account. */
+    @Test
+    void depositPlayer_whileAWriteIsInProgress_returnsWithoutWaitingForIt() throws Exception {
+        UUID uuid = UUID.randomUUID();
+        OfflinePlayer player = Bukkit.getOfflinePlayer(uuid);
+        storage.setBalance(uuid, "dollar", 10.0);
+        storage.writeStarted = new CountDownLatch(1);
+        storage.releaseWrite = new CountDownLatch(1);
+        vault.depositPlayer(player, 5.0);
+        assertTrue(storage.writeStarted.await(5, TimeUnit.SECONDS));
+
+        CompletableFuture<EconomyResponse> second =
+                CompletableFuture.supplyAsync(() -> vault.depositPlayer(player, 2.0));
+        EconomyResponse response;
+        double readDuringWrite;
+        try {
+            response = second.get(2, TimeUnit.SECONDS);
+            readDuringWrite = vault.getBalance(player);
+        } finally {
+            storage.releaseWrite.countDown();
+        }
+
+        assertEquals(17.0, response.balance, 0.0001);
+        assertEquals(17.0, readDuringWrite, 0.0001);
+        vault.shutdown();
+        assertEquals(17.0, storage.getBalance(uuid, "dollar"), 0.0001);
+    }
+
     private static final class RecordingStorage extends TestSupport.MockStorage {
+        private volatile CountDownLatch writeStarted;
+        private volatile CountDownLatch releaseWrite;
         private int setBalanceCalls;
         private int depositAndGetBalanceCalls;
         private int withdrawAndGetBalanceCalls;
@@ -90,6 +124,14 @@ class VaultEconomyFastMutationTest {
         @Override
         public EconomyMutationResult depositAndGetBalance(UUID uuid, String currency, double amount) {
             depositAndGetBalanceCalls++;
+            if (writeStarted != null) {
+                writeStarted.countDown();
+                try {
+                    releaseWrite.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
             super.deposit(uuid, currency, amount);
             return EconomyMutationResult.success(super.getBalance(uuid, currency));
         }

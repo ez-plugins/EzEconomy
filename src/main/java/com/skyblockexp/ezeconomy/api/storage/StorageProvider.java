@@ -458,6 +458,15 @@ public interface StorageProvider {
     void depositBank(String name, String currency, double amount);
 
     /**
+     * Whether Vault bank deposits and withdrawals may be written after the call has returned.
+     * Return {@code true} only if the bank methods fire their events through {@code EventDispatcher}
+     * (or fire none) and are safe to call off the server thread.
+     */
+    default boolean supportsQueuedBankWrites() {
+        return false;
+    }
+
+    /**
      * Deposits to a bank and returns the post-mutation bank balance in one call.
      * Implementations should override this for atomic fast-paths.
      */
