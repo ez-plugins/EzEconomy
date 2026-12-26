@@ -305,7 +305,7 @@
         <dependency>
             <groupId>org.mongodb</groupId>
             <artifactId>mongodb-driver-sync</artifactId>
-            <version>5.6.5</version>
+            <version>5.17.0</version>
         </dependency>
         <dependency>
             <groupId>com.github.EzFramework</groupId>
