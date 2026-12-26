@@ -14,6 +14,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -40,6 +42,8 @@ public final class DefaultLedgerService implements LedgerService {
     private final Path legacyDir;
     private final Logger logger;
     private final boolean enabled;
+    private static final int WRITE_BATCH = 100;
+    private final Queue<LedgerEntry> unwritten = new ConcurrentLinkedQueue<>();
     private LedgerStore importedInto; // only touched on the executor thread
     private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "EzEconomy-Ledger");
@@ -80,16 +84,27 @@ public final class DefaultLedgerService implements LedgerService {
         if (!enabled || account == null || currency == null || amount == null || amount.signum() == 0) return;
         LedgerEntry entry = new LedgerEntry(account, currency.toLowerCase(), amount, balanceAfter,
                 category, counterparty, details, System.currentTimeMillis());
+        unwritten.add(entry);
         try {
-            executor.execute(() -> {
-                try {
-                    currentStore().append(entry);
-                } catch (IOException | RuntimeException ex) {
-                    logger.log(Level.WARNING, "[EzEconomy] Could not write ledger entry for " + account, ex);
-                }
-            });
+            executor.execute(this::writeUnwritten);
         } catch (RejectedExecutionException ignored) {
             // Shutting down: nothing left to record into.
+        }
+    }
+
+    /**
+     * Saves everything recorded so far in as few commits as the store allows. Each record() queues
+     * one run, so a query queued after a write still sees it; later runs often find nothing to do.
+     */
+    private void writeUnwritten() {
+        while (!unwritten.isEmpty()) {
+            List<LedgerEntry> batch = new ArrayList<>();
+            for (LedgerEntry e; batch.size() < WRITE_BATCH && (e = unwritten.poll()) != null; ) batch.add(e);
+            try {
+                currentStore().appendAll(batch);
+            } catch (IOException | RuntimeException ex) {
+                logger.log(Level.WARNING, "[EzEconomy] Could not write " + batch.size() + " ledger entries", ex);
+            }
         }
     }
 
@@ -194,7 +209,11 @@ public final class DefaultLedgerService implements LedgerService {
     public void shutdown() {
         executor.shutdown();
         try {
-            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) executor.shutdownNow();
+            if (!executor.awaitTermination(15, TimeUnit.SECONDS)) {
+                logger.warning("[EzEconomy] Gave up writing transaction history; " + unwritten.size()
+                        + " entries were not saved.");
+                executor.shutdownNow();
+            }
         } catch (InterruptedException ex) {
             executor.shutdownNow();
             Thread.currentThread().interrupt();

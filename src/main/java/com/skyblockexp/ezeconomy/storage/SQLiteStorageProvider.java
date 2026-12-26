@@ -635,6 +635,11 @@ public class SQLiteStorageProvider implements StorageProvider {
     // --- Bank support ---
 
     @Override
+    public boolean supportsQueuedBankWrites() {
+        return true;
+    }
+
+    @Override
     public boolean createBank(String name, UUID owner) {
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
         UUID bankId = UUID.nameUUIDFromBytes(name.getBytes());
@@ -684,6 +689,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     try {
                         java.util.List<BankModel> existing = bankRepo.query(BankModel.queryBuilder().whereEquals("name", name).build());
                         bankRepo.deleteWhere("name", name);
+                        existing.forEach(bank -> putCached(bankBalanceCacheKey(name, bank.getCurrency()), 0.0));
                         bankMemberRepo.deleteWhere("bank", name);
                         return !existing.isEmpty();
                     } catch (StorageException e) {
@@ -701,6 +707,7 @@ public class SQLiteStorageProvider implements StorageProvider {
             try {
                 java.util.List<BankModel> existing = bankRepo.query(BankModel.queryBuilder().whereEquals("name", name).build());
                 bankRepo.deleteWhere("name", name);
+                existing.forEach(bank -> putCached(bankBalanceCacheKey(name, bank.getCurrency()), 0.0));
                 bankMemberRepo.deleteWhere("bank", name);
                 return !existing.isEmpty();
             } catch (StorageException e) {

@@ -1,10 +1,13 @@
 package com.skyblockexp.ezeconomy.util;
 
+import com.skyblockexp.ezeconomy.api.events.BankPostTransactionEvent;
+import com.skyblockexp.ezeconomy.api.events.BankPreTransactionEvent;
 import com.skyblockexp.ezeconomy.util.scheduler.PlatformScheduler;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.concurrent.ExecutionException;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 /**
@@ -28,7 +31,22 @@ import java.util.logging.Logger;
  */
 public final class EventDispatcher {
 
+    private static final ThreadLocal<Boolean> BANK_EVENTS_OFF = new ThreadLocal<>();
+
     private EventDispatcher() {}
+
+    /**
+     * Runs a bank write without bank transaction events on this thread. Only for queued writes,
+     * whose events already fired when the change was accepted.
+     */
+    public static <T> T withoutBankEvents(Supplier<T> write) {
+        BANK_EVENTS_OFF.set(Boolean.TRUE);
+        try {
+            return write.get();
+        } finally {
+            BANK_EVENTS_OFF.remove();
+        }
+    }
 
     /**
      * Fires a synchronous Bukkit event on the main server thread, regardless of the calling thread.
@@ -42,6 +60,10 @@ public final class EventDispatcher {
      * @return the same event instance, after all handlers have processed it
      */
     public static <E extends Event> E fireSync(JavaPlugin plugin, E event) {
+        if (BANK_EVENTS_OFF.get() != null
+                && (event instanceof BankPreTransactionEvent || event instanceof BankPostTransactionEvent)) {
+            return event;
+        }
         if (plugin.getServer().isPrimaryThread()) {
             plugin.getServer().getPluginManager().callEvent(event);
         } else {

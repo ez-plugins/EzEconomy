@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the 1920x1080 listing images in docs/assets/listing from raw in-game screenshots (docs/assets/listing/source).
 Needs only Pillow. Run: python3 tools/listing-assets/make_assets.py"""
-import math, os
+import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "assets", "listing")
@@ -61,35 +61,6 @@ def shot_card(name, crop, title, subtitle, out, bullets=None):
         paste_shot(img, shot, (70, 260, W - 70, H - 60))
     img.save(os.path.join(ROOT, out), optimize=True)
 
-def benchmark(out):
-    # Average time per operation in milliseconds, from the project's CI benchmark (lower is better).
-    rows = [
-        ("EzEconomy (SQLite)", 0.008, 0.003, GREEN),
-        ("EzEconomy (MySQL)", 0.009, 0.004, GREEN),
-        ("XConomy (SQLite)", 0.109, 0.080, (230, 126, 34)),
-        ("XConomy (MySQL)", 0.164, 0.192, (230, 126, 34)),
-        ("EssentialsX (file)", 0.483, 0.005, (231, 76, 60)),
-    ]
-    img = background()
-    header(img, "Built for speed", "Average Vault deposit time per operation, lower is better (log scale)")
-    d = ImageDraw.Draw(img)
-    left, right, top = 480, W - 420, 290
-    lo, hi = math.log10(0.005), math.log10(1.0)
-    def xpos(v): return left + (math.log10(v) - lo) / (hi - lo) * (right - left)
-    for tick in (0.005, 0.01, 0.05, 0.1, 0.5, 1.0):
-        x = xpos(tick)
-        d.line([x, top - 10, x, top + 5 * 110], fill=(60, 70, 84), width=2)
-        d.text((x, top + 5 * 110 + 14), f"{tick:g} ms", font=font(24), fill=(150, 160, 172), anchor="ma")
-    for i, (label, dep, bal, color) in enumerate(rows):
-        y = top + i * 110
-        d.text((left - 24, y + 34), label, font=font(32, True), fill=(235, 240, 245), anchor="rm")
-        x1 = xpos(dep)
-        d.rounded_rectangle([left, y + 10, x1, y + 62], 10, fill=color)
-        txt = f"{dep:.3f} ms" + {2: "   ~13x slower", 3: "   ~19x slower", 4: "   ~55x slower"}.get(i, "")
-        d.text((x1 + 18, y + 36), txt, font=font(28, True), fill=(245, 247, 250), anchor="lm")
-    d.text((70, H - 70), "Source: project CI benchmark, EzEconomy 3.1.2, EssentialsX 2.21.1, XConomy 2.26.3, Paper.", font=font(22), fill=(130, 140, 152))
-    img.save(os.path.join(ROOT, out), optimize=True)
-
 if __name__ == "__main__":
     shot_card("history-gui.png", (1280, 150, 2320, 1262), "Paged transaction history",
               "Every payment, bank move and admin change, with the balance after it", "history-gui.png",
@@ -98,4 +69,3 @@ if __name__ == "__main__":
               "Filter by pay, bank, admin, shop or conversion. Stored in your own database", "history-chat.png")
     shot_card("audit-chat.png", (0, 1040, 1500, 1226), "Audit log and rollback",
               "Staff can review any account, then undo a time window with /ezeconomy rollback", "audit-chat.png")
-    benchmark("benchmark.png")

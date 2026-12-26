@@ -1,6 +1,6 @@
-# EzEconomy – Fast Minecraft Economy Plugin for Vault
+# EzEconomy – Minecraft Economy Plugin for Vault
 
-**EzEconomy** is a modern **Minecraft economy plugin** and **Vault economy provider** for servers on **1.7.10 – 1.21.1**. It supports **multi-currency**, **player banks**, **async caching** and **MySQL, SQLite, MongoDB or YML storage**. It is up to **50x faster than EssentialsX** in our benchmarks (see below) and works with every Vault-compatible plugin: shops, auctions, jobs, land claims and more.
+**EzEconomy** is a modern **Minecraft economy plugin** and **Vault economy provider** for servers on **1.7.10 – 1.21.1**. It supports **multi-currency**, **player banks**, **async caching** and **MySQL, SQLite, MongoDB or YML storage**. It works with every Vault-compatible plugin: shops, auctions, jobs, land claims and more.
 
 [![EzEconomy – Minecraft economy plugin for Vault](https://i.ibb.co/jvx09srX/ez-economy-plugin-header.png)](https://github.com/ez-plugins/EzEconomy/blob/main/README.md)
 
@@ -16,7 +16,7 @@
 - **Vault economy provider:** registers automatically, with no extra setup
 - **Multi-currency:** optional per-player currencies with configurable conversion rates
 - **Player banks:** create, deposit, withdraw and manage members
-- **Fast and thread-safe:** async caching and database IO that stay light on large servers
+- **Thread-safe:** balance changes are applied atomically
 - **Flexible storage:** YML, SQLite, MySQL, MongoDB or your own custom provider
 - **PlaceholderAPI support:** show balances in chat, scoreboards and tab lists
 - **Wide version support:** Minecraft 1.7.10 to 1.21.1 on Spigot and Paper
@@ -62,21 +62,18 @@ Staff can review any account with `/ezeconomy audit <player|*>` and undo a mista
 
 `%ezeconomy_balance%` · `%ezeconomy_balance_<currency>%` · `%ezeconomy_bank_<bank>%` · `%ezeconomy_top_<rank>%` · `%ezeconomy_currency%`
 
-## EzEconomy vs EssentialsX and XConomy: benchmark
+## Benchmark
 
-![Benchmark: deposit time per operation](https://raw.githubusercontent.com/ez-plugins/EzEconomy/v3.x/docs/assets/listing/benchmark.png)
+**Operation:** one Vault `getBalance` call followed by one `has` call for the same player, timed on the server thread.
 
-Average deposit time per operation (lower is better), EzEconomy 3.1.2:
+**Setup:** Paper 1.21.1, one player account, 100 warm-up and 1000 measured iterations, GitHub-hosted runner, six runs on EzEconomy 3.4.0.
 
-| Plugin | Storage | Deposit avg (ms) | Balance avg (ms) | Slower than EzEconomy |
-|---|---|---:|---:|---:|
-| **EzEconomy** | SQLite | 0.008 | 0.003 | – |
-| **EzEconomy** | MySQL | 0.009 | 0.004 | – |
-| EssentialsX 2.21.1 | file | 0.483 | 0.005 | ~55x (deposit) |
-| XConomy 2.26.3 | SQLite | 0.109 | 0.080 | ~13x (deposit) |
-| XConomy 2.26.3 | MySQL | 0.164 | 0.192 | ~19x (deposit) |
+| Plugin | Storage | Median time (ms) | Range (ms) |
+|---|---|---:|---:|
+| EzEconomy 3.4.0 | SQLite | 0.005 | 0.003 to 0.006 |
+| EssentialsX 2.21.1 | file | 0.004 | 0.003 to 0.008 |
 
-EzEconomy also supports Vault bank operations, which EssentialsX and XConomy skipped in the same test.
+Balance lookups take about the same time in both. Run it yourself: [benchmark script and full method](https://github.com/ez-plugins/EzEconomy/blob/v3.x/tools/benchmark/README.md).
 
 ## For developers
 
