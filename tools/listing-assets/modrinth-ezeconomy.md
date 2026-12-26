@@ -1,6 +1,6 @@
 # EzEconomy – Minecraft Economy Plugin for Vault
 
-**EzEconomy** is a modern **Minecraft economy plugin** and **Vault economy provider** for servers on **1.7.10 – 1.21.1**. It supports **multi-currency**, **player banks**, **async caching** and **MySQL, SQLite, MongoDB or YML storage**. It works with every Vault-compatible plugin: shops, auctions, jobs, land claims and more.
+**EzEconomy** is a modern **Minecraft economy plugin** and **Vault economy provider** for servers on **1.17 – 26.4.1**. It supports **multi-currency**, **player banks**, **async caching** and **MySQL, SQLite, MongoDB or YML storage**. It works with every Vault-compatible plugin: shops, auctions, jobs, land claims and more.
 
 [![EzEconomy – Minecraft economy plugin for Vault](https://i.ibb.co/jvx09srX/ez-economy-plugin-header.png)](https://github.com/ez-plugins/EzEconomy/blob/main/README.md)
 
@@ -19,7 +19,7 @@
 - **Thread-safe:** balance changes are applied atomically
 - **Flexible storage:** YML, SQLite, MySQL, MongoDB or your own custom provider
 - **PlaceholderAPI support:** show balances in chat, scoreboards and tab lists
-- **Wide version support:** Minecraft 1.7.10 to 1.21.1 on Spigot and Paper
+- **Wide version support:** Minecraft 1.17 to 26.4.1 on Spigot and Paper
 - **Transaction history:** see where money went, per player, with filters and a paged GUI
 - **Audit log and rollback:** staff can review any account and undo a time window safely
 - **Granular permissions:** per command and per bank action
