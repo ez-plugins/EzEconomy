@@ -57,6 +57,34 @@
             </resource>
         </resources>
         <plugins>
+            <!-- Only this jar has MongoDB storage, so only it carries the driver. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <configuration>
+                            <artifactSet>
+                                <includes combine.children="append">
+                                    <include>org.mongodb:mongodb-driver-sync</include>
+                                    <include>org.mongodb:mongodb-driver-core</include>
+                                    <include>org.mongodb:bson</include>
+                                </includes>
+                            </artifactSet>
+                            <relocations combine.children="append">
+                                <relocation>
+                                    <pattern>com.mongodb</pattern>
+                                    <shadedPattern>com.skyblockexp.ezeconomy.shaded.mongodb</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>org.bson</pattern>
+                                    <shadedPattern>com.skyblockexp.ezeconomy.shaded.bson</shadedPattern>
+                                </relocation>
+                            </relocations>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- No surefire excludes: run full unit test suite including MockBukkit-based tests. -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
