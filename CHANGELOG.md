@@ -9,6 +9,24 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ---
 
+## [3.5.0] - 2026-12-26
+
+Fixes server freezes when other plugins pay or charge players and banks through Vault, and transaction history lost on shutdown. No config changes are required.
+
+### Fixed
+
+- Deposits and withdrawals made by other plugins through Vault could freeze the server while the database was busy, because a change to an account waited for the previous write to that account. They no longer wait.
+- Vault bank deposits and withdrawals wrote to the database on the server thread, which could freeze the server on a slow disk. With the built-in storage types they are now written in the background, under the same settings as player balances (`performance.fast-vault-mutations`, `locking-strategy: NONE`). Bank events still fire when the call is made. A write that fails afterwards is logged; the calling plugin has already been told it succeeded. Plugins that read storage directly may see the previous balance for a moment.
+- A bank that was deleted and created again could show its old balance for a few seconds on SQLite and MySQL.
+- Transaction history could be lost on shutdown after many changes in a short time. Entries are now saved in batches, and a warning says how many could not be saved if shutdown still runs out of time.
+
+### Added
+
+- `LedgerStore.appendAll` for custom storage providers that can save several history entries in one commit. It has a default, so existing providers need no change.
+- `StorageProvider.supportsQueuedBankWrites` lets a custom storage provider opt in to background bank writes. The default is `false`, which keeps the old behavior.
+
+---
+
 ## [3.4.0] - 2026-12-19
 
 New features for staff and players: a transaction history, an audit log and rollback. No config changes are required; the new `ledger` section in `config.yml` is optional.

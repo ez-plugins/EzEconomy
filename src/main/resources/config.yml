@@ -111,6 +111,9 @@ performance:
   # Balance changes are applied to memory immediately and flushed to storage
   # asynchronously, with a final flush during plugin shutdown. Balances are read from storage, so
   # changes made by commands are respected.
+  # Also covers Vault bank deposits and withdrawals with the built-in storage types. A write that
+  # fails is logged, after the calling plugin has been told it succeeded. Set enabled to false to
+  # write every change before the call returns.
   fast-vault-mutations:
     enabled: true
     shutdown-flush-timeout-ms: 15000

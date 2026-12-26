@@ -83,6 +83,38 @@ class DefaultLedgerServiceTest {
         assertEquals("kept", page.getEntries().get(0).getCounterparty());
     }
 
+    /** Each commit is slow on a real disk; a burst must still be saved before shutdown gives up. */
+    @Test
+    void shutdown_afterABurstOnASlowStore_savesEveryEntry() throws Exception {
+        final java.util.List<com.skyblockexp.ezeconomy.api.ledger.LedgerEntry> saved =
+                java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        LedgerStore slow = new LedgerStore() {
+            @Override public void append(com.skyblockexp.ezeconomy.api.ledger.LedgerEntry entry) {
+                commit();
+                saved.add(entry);
+            }
+            public void appendAll(java.util.List<com.skyblockexp.ezeconomy.api.ledger.LedgerEntry> entries) {
+                commit();
+                saved.addAll(entries);
+            }
+            private void commit() {
+                try { Thread.sleep(50); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            }
+            @Override public LedgerPage query(UUID a, LedgerQuery q) { throw new UnsupportedOperationException(); }
+            @Override public LedgerPage queryAll(LedgerQuery q) { throw new UnsupportedOperationException(); }
+        };
+        service = new DefaultLedgerService(slow, Logger.getAnonymousLogger(), true);
+        for (int i = 1; i <= 400; i++) {
+            service.record(account, "dollar", BigDecimal.valueOf(i), null, LedgerCategory.SHOP, "Shop");
+        }
+
+        service.shutdown();
+
+        assertEquals(400, saved.size());
+        assertEquals(BigDecimal.valueOf(1), saved.get(0).getAmount());
+        assertEquals(BigDecimal.valueOf(400), saved.get(399).getAmount());
+    }
+
     @Test
     void query_afterShutdown_completesWithAnEmptyPage() throws Exception {
         create(true).shutdown();

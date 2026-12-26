@@ -154,6 +154,9 @@ This section documents all methods of the `StorageProvider` interface. Implement
 - `Set<UUID> getBankMembers(String name)`  
   Get all member UUIDs of a bank.
 
+- `boolean supportsQueuedBankWrites()` (since 3.5.0, default `false`)  
+  Return `true` to let Vault bank deposits and withdrawals be written after the call returns. Your bank methods must be safe to call off the server thread and fire bank events through `EventDispatcher`, or fire none.
+
 ## Cross-Server Support (v3.1.0+)
 
 These default methods support cross-server payment notifications. Override them if your backend stores player data or pending messages. As of v3.1.1, `resolvePlayerByName()` and `persistPlayerInfo()` are fully implemented in the MySQL storage provider and are used by `PayCommand` and `PaymentExecutor` for cross-server player resolution.

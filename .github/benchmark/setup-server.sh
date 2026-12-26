@@ -68,10 +68,15 @@ YAML
 if [[ "${BENCH_PLUGIN}" == "ezeconomy" ]]; then
   mkdir -p "$SERVER_DIR/plugins/EzEconomy"
 
-  REDIS_MODE_UPPER="${BENCH_REDIS^^}"
+  # NONE is the shipped default. Do not write OFF or ON here: YAML reads them as
+  # booleans, and EzEconomy then starts a local lock manager and skips its fast path.
+  LOCKING_STRATEGY="NONE"
+  if [[ "${BENCH_REDIS}" == "on" ]]; then
+    LOCKING_STRATEGY="REDIS"
+  fi
   cat > "$SERVER_DIR/plugins/EzEconomy/config.yml" <<YAML
 storage: ${BENCH_STORAGE}
-locking-strategy: ${REDIS_MODE_UPPER}
+locking-strategy: ${LOCKING_STRATEGY}
 caching-strategy: LOCAL
 YAML
 

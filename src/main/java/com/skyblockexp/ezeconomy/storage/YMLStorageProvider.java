@@ -439,6 +439,11 @@ public class YMLStorageProvider implements StorageProvider {
     }
 
     @Override
+    public boolean supportsQueuedBankWrites() {
+        return true;
+    }
+
+    @Override
     public boolean createBank(String name, UUID owner) {
         com.skyblockexp.ezeconomy.lock.LockManager lm = plugin.getLockManager();
         UUID bankId = UUID.nameUUIDFromBytes(name.getBytes());

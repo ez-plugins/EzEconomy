@@ -139,29 +139,38 @@ public final class EconomyBenchmarkHarnessPlugin extends JavaPlugin {
     }
 
     private static void deposit(Economy economy, OfflinePlayer player, String world, double amount) {
-        if (world != null && economy.hasBankSupport()) {
-            // noop: keep world lookup branch explicit for provider compatibility checks
-        }
+        EconomyResponse response;
         if (world == null) {
-            economy.depositPlayer(player, amount);
-            return;
+            response = economy.depositPlayer(player, amount);
+        } else {
+            try {
+                response = economy.depositPlayer(player, world, amount);
+            } catch (Throwable ignored) {
+                response = economy.depositPlayer(player, amount);
+            }
         }
-        try {
-            economy.depositPlayer(player, world, amount);
-        } catch (Throwable ignored) {
-            economy.depositPlayer(player, amount);
-        }
+        requireSuccess("deposit", response);
     }
 
     private static void withdraw(Economy economy, OfflinePlayer player, String world, double amount) {
+        EconomyResponse response;
         if (world == null) {
-            economy.withdrawPlayer(player, amount);
-            return;
+            response = economy.withdrawPlayer(player, amount);
+        } else {
+            try {
+                response = economy.withdrawPlayer(player, world, amount);
+            } catch (Throwable ignored) {
+                response = economy.withdrawPlayer(player, amount);
+            }
         }
-        try {
-            economy.withdrawPlayer(player, world, amount);
-        } catch (Throwable ignored) {
-            economy.withdrawPlayer(player, amount);
+        requireSuccess("withdraw", response);
+    }
+
+    /** A provider that rejects the call does no work, so its timing must not be reported. */
+    private static void requireSuccess(String operation, EconomyResponse response) {
+        if (response == null || !response.transactionSuccess()) {
+            throw new IllegalStateException(operation + " was rejected: "
+                + (response == null ? "no response" : response.errorMessage));
         }
     }
 
@@ -427,11 +436,11 @@ public final class EconomyBenchmarkHarnessPlugin extends JavaPlugin {
     }
 
     private static void bankDeposit(Economy economy, String bankName, double amount) {
-        economy.bankDeposit(bankName, amount);
+        requireSuccess("bankDeposit", economy.bankDeposit(bankName, amount));
     }
 
     private static void bankWithdraw(Economy economy, String bankName, double amount) {
-        economy.bankWithdraw(bankName, amount);
+        requireSuccess("bankWithdraw", economy.bankWithdraw(bankName, amount));
     }
 
     private static double bankBalance(Economy economy, String bankName) {
