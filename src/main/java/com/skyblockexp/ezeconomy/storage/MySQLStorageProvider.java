@@ -225,10 +225,7 @@ public class MySQLStorageProvider implements StorageProvider {
         });
         metricsScheduler.scheduleAtFixedRate(() -> {
             try {
-                long dc = depositCount.get();
-                if (dc > 0) plugin.getLogger().info("[EzEconomy] Deposit avg latency: " + (depositTimeNs.get() / (double) dc / 1_000_000.0) + " ms over " + dc + " ops");
-                long wc = withdrawCount.get();
-                if (wc > 0) plugin.getLogger().info("[EzEconomy] Withdraw avg latency: " + (withdrawTimeNs.get() / (double) wc / 1_000_000.0) + " ms over " + wc + " ops");
+                logLatencyMetrics();
             } catch (Throwable t) {
                 // swallow
             }
@@ -350,7 +347,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     transactions.add(new Transaction(uuid, currency, tm.getAmount(), tm.getTimestamp()));
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL getTransactions failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("MySQL getTransactions failed for " + uuid + " (" + currency + "): " + e.getMessage());
             }
         }
         return transactions;
@@ -374,7 +371,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     return value;
                 }
             } catch (SQLException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL getBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("MySQL getBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
                 return 0.0;
             }
         }
@@ -385,7 +382,7 @@ public class MySQLStorageProvider implements StorageProvider {
                 putCached(balanceCacheKey(uuid, currency), value);
                 return value;
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL getBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("MySQL getBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
             }
             return 0.0;
         }
@@ -445,7 +442,7 @@ public class MySQLStorageProvider implements StorageProvider {
             try {
                 return !balanceRepo.query(BalanceModel.queryBuilder().whereEquals("uuid", uuid.toString()).limit(1).build()).isEmpty();
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL playerExists failed for " + uuid + ": " + e.getMessage());
+                plugin.getLogger().severe("MySQL playerExists failed for " + uuid + ": " + e.getMessage());
                 return false;
             }
         }
@@ -472,7 +469,7 @@ public class MySQLStorageProvider implements StorageProvider {
                         }
                         return;
                     } catch (StorageException e) {
-                        plugin.getLogger().severe("[EzEconomy] MySQL setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                        plugin.getLogger().severe("MySQL setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
                         return;
                     }
                 }
@@ -495,7 +492,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     playerRepo.save(PlayerModel.create(uuid, pname, pdisplay));
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("MySQL setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
             }
         }
     }
@@ -515,7 +512,7 @@ public class MySQLStorageProvider implements StorageProvider {
         long startNs = System.nanoTime();
         try {
             if (balanceDao != null) return balanceDao.depositAndGetBalance(uuid, currency, amount);
-            plugin.getLogger().severe("[EzEconomy] Balance DAO not initialized for deposit");
+            plugin.getLogger().severe("Balance DAO not initialized for deposit");
             return EconomyMutationResult.failure(0.0, "Storage failure");
         } finally {
             recordDeposit(System.nanoTime() - startNs);
@@ -527,7 +524,7 @@ public class MySQLStorageProvider implements StorageProvider {
         long startNs = System.nanoTime();
         try {
             if (balanceDao != null) return balanceDao.withdrawAndGetBalance(uuid, currency, amount);
-            plugin.getLogger().severe("[EzEconomy] Balance DAO not initialized for withdraw");
+            plugin.getLogger().severe("Balance DAO not initialized for withdraw");
             return EconomyMutationResult.failure(0.0, "Storage failure");
         } finally {
             recordWithdraw(System.nanoTime() - startNs);
@@ -539,7 +536,7 @@ public class MySQLStorageProvider implements StorageProvider {
             try {
                 closeHotStatements();
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] Unexpected error on shutdown: " + e.getMessage());
+                plugin.getLogger().severe("Unexpected error on shutdown: " + e.getMessage());
             }
             // Stop background services
             // Shut down background persistence BEFORE closing pools/connections so
@@ -577,7 +574,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     try { map.put(UUID.fromString(bm.getUuid()), bm.getBalance()); } catch (IllegalArgumentException ignored) {}
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL getAllBalances failed (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("MySQL getAllBalances failed (" + currency + "): " + e.getMessage());
             }
             return map;
         }
@@ -640,7 +637,7 @@ public class MySQLStorageProvider implements StorageProvider {
                 fromBefore = balanceRepo.find(BalanceModel.idFor(fromUuid, currency)).map(BalanceModel::getBalance).orElse(0.0);
                 toBefore = balanceRepo.find(BalanceModel.idFor(toUuid, currency)).map(BalanceModel::getBalance).orElse(0.0);
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL transfer balance read failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL transfer balance read failed: " + e.getMessage());
                 return com.skyblockexp.ezeconomy.storage.TransferResult.failure(0.0, 0.0);
             }
 
@@ -648,7 +645,7 @@ public class MySQLStorageProvider implements StorageProvider {
             try {
                 EventDispatcher.fireSync(plugin, pre);
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] Failed to fire PreTransactionEvent: " + e.getMessage());
+                plugin.getLogger().warning("Failed to fire PreTransactionEvent: " + e.getMessage());
             }
             if (pre.isCancelled()) {
                 return com.skyblockexp.ezeconomy.storage.TransferResult.failure(fromBefore, toBefore);
@@ -684,7 +681,7 @@ public class MySQLStorageProvider implements StorageProvider {
 
                 return tr;
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL transfer failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL transfer failed: " + e.getMessage());
                 return com.skyblockexp.ezeconomy.storage.TransferResult.failure(fromBefore, toBefore);
             }
         } finally {
@@ -695,7 +692,7 @@ public class MySQLStorageProvider implements StorageProvider {
     // --- Bank support ---
     private void ensureBankTables() {
         if (!schemaInitialized) {
-            plugin.getLogger().severe("[EzEconomy] MySQL schema is not initialized. Call init() on server startup.");
+            plugin.getLogger().severe("MySQL schema is not initialized. Call init() on server startup.");
             throw new IllegalStateException("MySQL schema not initialized");
         }
     }
@@ -740,6 +737,18 @@ public class MySQLStorageProvider implements StorageProvider {
     }
 
     // lockForKey removed — use StripedLockManager instead
+
+    /**
+     * Logs the average deposit and withdraw latency since startup. Silent unless
+     * {@code debug: true}; the setting is read on every call so a reload applies it.
+     */
+    void logLatencyMetrics() {
+        if (!plugin.isDebugEnabled()) return;
+        long dc = depositCount.get();
+        if (dc > 0) plugin.getLogger().info("Deposit avg latency: " + (depositTimeNs.get() / (double) dc / 1_000_000.0) + " ms over " + dc + " ops");
+        long wc = withdrawCount.get();
+        if (wc > 0) plugin.getLogger().info("Withdraw avg latency: " + (withdrawTimeNs.get() / (double) wc / 1_000_000.0) + " ms over " + wc + " ops");
+    }
 
     private void recordDeposit(long nanos) {
         depositCount.incrementAndGet();
@@ -961,7 +970,7 @@ public class MySQLStorageProvider implements StorageProvider {
                         EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount))));
                         return true;
                     } catch (StorageException e) {
-                        plugin.getLogger().severe("[EzEconomy] MySQL tryWithdrawBank failed: " + e.getMessage());
+                        plugin.getLogger().severe("MySQL tryWithdrawBank failed: " + e.getMessage());
                         return false;
                     }
                 }
@@ -992,7 +1001,7 @@ public class MySQLStorageProvider implements StorageProvider {
                 }
                 return true;
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL tryWithdrawBank failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL tryWithdrawBank failed: " + e.getMessage());
                 return false;
             }
         }
@@ -1021,7 +1030,7 @@ public class MySQLStorageProvider implements StorageProvider {
                         EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount))));
                         return;
                     } catch (StorageException e) {
-                        plugin.getLogger().severe("[EzEconomy] MySQL depositBank failed: " + e.getMessage());
+                        plugin.getLogger().severe("MySQL depositBank failed: " + e.getMessage());
                         return;
                     }
                 }
@@ -1050,7 +1059,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount))));
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL depositBank failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL depositBank failed: " + e.getMessage());
             }
         }
     }
@@ -1079,7 +1088,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     return EconomyMutationResult.success(updated);
                 }
             } catch (SQLException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL depositBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL depositBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
@@ -1100,7 +1109,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     return EconomyMutationResult.success(updated);
                 }
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL depositBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL depositBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             } finally {
                 if (token != null) lm.release(bankId, token);
@@ -1116,7 +1125,7 @@ public class MySQLStorageProvider implements StorageProvider {
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL depositBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL depositBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
@@ -1149,7 +1158,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     return EconomyMutationResult.success(current);
                 }
             } catch (SQLException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL withdrawBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL withdrawBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
@@ -1172,7 +1181,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     return EconomyMutationResult.success(updated);
                 }
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL withdrawBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL withdrawBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             } finally {
                 if (token != null) lm.release(bankId, token);
@@ -1190,7 +1199,7 @@ public class MySQLStorageProvider implements StorageProvider {
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL withdrawBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL withdrawBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
@@ -1370,7 +1379,7 @@ public class MySQLStorageProvider implements StorageProvider {
             try {
                 transactionRepo.save(TransactionModel.fromTransaction(tx));
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL logTransaction failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL logTransaction failed: " + e.getMessage());
             }
         }
     }
@@ -1402,7 +1411,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     );
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL cleanupOrphanedPlayers failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL cleanupOrphanedPlayers failed: " + e.getMessage());
             }
         }
         return removed;
@@ -1423,7 +1432,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     stmt.executeUpdate();
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] MySQL insertPendingNotification failed: " + e.getMessage());
+                plugin.getLogger().warning("MySQL insertPendingNotification failed: " + e.getMessage());
             }
         }
     }
@@ -1456,7 +1465,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     }
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] MySQL pollPendingNotifications failed: " + e.getMessage());
+                plugin.getLogger().warning("MySQL pollPendingNotifications failed: " + e.getMessage());
             }
         }
         return messages;
@@ -1473,7 +1482,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     stmt.executeUpdate();
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] MySQL cleanupOldNotifications failed: " + e.getMessage());
+                plugin.getLogger().warning("MySQL cleanupOldNotifications failed: " + e.getMessage());
             }
         }
     }
@@ -1495,7 +1504,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     } catch (IllegalArgumentException ignored) {}
                 }
             } catch (StorageException e) {
-                plugin.getLogger().warning("[EzEconomy] MySQL resolvePlayerByName failed for '" + name + "': " + e.getMessage());
+                plugin.getLogger().warning("MySQL resolvePlayerByName failed for '" + name + "': " + e.getMessage());
             }
         }
         return null;
@@ -1511,7 +1520,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     StorageProvider.collectKnownPlayer(out, pm.getId(), pm.getName());
                 }
             } catch (StorageException e) {
-                plugin.getLogger().warning("[EzEconomy] MySQL getKnownPlayers failed: " + e.getMessage());
+                plugin.getLogger().warning("MySQL getKnownPlayers failed: " + e.getMessage());
             }
         }
         return out;
@@ -1525,7 +1534,7 @@ public class MySQLStorageProvider implements StorageProvider {
                 if (playerRepo == null) return;
                 playerRepo.save(PlayerModel.create(uuid, name, displayName != null ? displayName : name));
             } catch (StorageException e) {
-                plugin.getLogger().warning("[EzEconomy] MySQL persistPlayerInfo failed for " + uuid + ": " + e.getMessage());
+                plugin.getLogger().warning("MySQL persistPlayerInfo failed for " + uuid + ": " + e.getMessage());
             }
         }
     }
@@ -1548,7 +1557,7 @@ public class MySQLStorageProvider implements StorageProvider {
                     } catch (IllegalArgumentException ignored) {}
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] MySQL previewOrphanedPlayers failed: " + e.getMessage());
+                plugin.getLogger().severe("MySQL previewOrphanedPlayers failed: " + e.getMessage());
             }
         }
         return orphaned;

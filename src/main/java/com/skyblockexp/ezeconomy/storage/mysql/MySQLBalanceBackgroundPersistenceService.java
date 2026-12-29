@@ -70,7 +70,7 @@ public class MySQLBalanceBackgroundPersistenceService {
                 return rs.getInt(1);
             }
         } catch (SQLException e) {
-            plugin.getLogger().warning("[EzEconomy] Failed reading MySQL fallback spool size: " + e.getMessage());
+            plugin.getLogger().warning("Failed reading MySQL fallback spool size: " + e.getMessage());
         }
         return -1;
     }
@@ -161,7 +161,7 @@ public class MySQLBalanceBackgroundPersistenceService {
                 Thread.currentThread().interrupt();
                 break;
             } catch (Throwable t) {
-                plugin.getLogger().warning("[EzEconomy] MySQL balance background loop error: " + t.getMessage());
+                plugin.getLogger().warning("MySQL balance background loop error: " + t.getMessage());
             } finally {
                 ids.clear();
             }
@@ -180,7 +180,7 @@ public class MySQLBalanceBackgroundPersistenceService {
         if (batch == null || batch.isEmpty()) return true;
         String sql = "INSERT INTO " + tableName + " (id, uuid, currency, balance) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE balance = ROUND(balance + VALUES(balance), 10)";
         if (pool == null) {
-            plugin.getLogger().warning("[EzEconomy] MySQL balance background persist attempted without pool");
+            plugin.getLogger().warning("MySQL balance background persist attempted without pool");
             if (requeueOnFailure) {
                 requeueFailedBatch(batch);
             }
@@ -203,14 +203,14 @@ public class MySQLBalanceBackgroundPersistenceService {
                 return true;
             } catch (SQLException e) {
                 try { conn.rollback(); } catch (SQLException ignored) {}
-                plugin.getLogger().warning("[EzEconomy] MySQL balance background persist failed: " + e.getMessage());
+                plugin.getLogger().warning("MySQL balance background persist failed: " + e.getMessage());
                 if (requeueOnFailure) {
                     requeueFailedBatch(batch);
                 }
                 return false;
             }
         } catch (SQLException e) {
-            plugin.getLogger().warning("[EzEconomy] MySQL balance background persist connection failed: " + e.getMessage());
+            plugin.getLogger().warning("MySQL balance background persist connection failed: " + e.getMessage());
             if (requeueOnFailure) {
                 requeueFailedBatch(batch);
             }
@@ -282,10 +282,10 @@ public class MySQLBalanceBackgroundPersistenceService {
                 conn.commit();
             } catch (SQLException e) {
                 try { conn.rollback(); } catch (SQLException ignored) {}
-                plugin.getLogger().severe("[EzEconomy] Failed to write MySQL fallback spool: " + e.getMessage());
+                plugin.getLogger().severe("Failed to write MySQL fallback spool: " + e.getMessage());
             }
         } catch (SQLException e) {
-            plugin.getLogger().severe("[EzEconomy] Failed to open MySQL fallback spool DB: " + e.getMessage());
+            plugin.getLogger().severe("Failed to open MySQL fallback spool DB: " + e.getMessage());
         }
     }
 
@@ -302,7 +302,7 @@ public class MySQLBalanceBackgroundPersistenceService {
                 mysqlBatch.add(new FlushRecord(r.balanceId, r.uuid, r.currency, r.delta));
             }
             if (!persistRecordsStrict(mysqlBatch, false)) {
-                plugin.getLogger().warning("[EzEconomy] MySQL still unavailable; keeping " + toReplay.size() + " fallback records for next startup");
+                plugin.getLogger().warning("MySQL still unavailable; keeping " + toReplay.size() + " fallback records for next startup");
                 int remaining = getLocalSpoolSize();
                 return new ReplayResult(false, replayed, Math.max(remaining, toReplay.size()));
             }
@@ -329,7 +329,7 @@ public class MySQLBalanceBackgroundPersistenceService {
                 }
             }
         } catch (SQLException e) {
-            plugin.getLogger().warning("[EzEconomy] Failed reading MySQL fallback spool: " + e.getMessage());
+            plugin.getLogger().warning("Failed reading MySQL fallback spool: " + e.getMessage());
         }
         return rows;
     }
@@ -350,10 +350,10 @@ public class MySQLBalanceBackgroundPersistenceService {
                 conn.commit();
             } catch (SQLException e) {
                 try { conn.rollback(); } catch (SQLException ignored) {}
-                plugin.getLogger().warning("[EzEconomy] Failed deleting replayed MySQL spool rows: " + e.getMessage());
+                plugin.getLogger().warning("Failed deleting replayed MySQL spool rows: " + e.getMessage());
             }
         } catch (SQLException e) {
-            plugin.getLogger().warning("[EzEconomy] Failed opening MySQL spool DB for delete: " + e.getMessage());
+            plugin.getLogger().warning("Failed opening MySQL spool DB for delete: " + e.getMessage());
         }
     }
 
@@ -370,7 +370,7 @@ public class MySQLBalanceBackgroundPersistenceService {
              Statement st = conn.createStatement()) {
             st.executeUpdate(ddl);
         } catch (SQLException e) {
-            plugin.getLogger().warning("[EzEconomy] Failed creating MySQL fallback spool schema: " + e.getMessage());
+            plugin.getLogger().warning("Failed creating MySQL fallback spool schema: " + e.getMessage());
         }
     }
 

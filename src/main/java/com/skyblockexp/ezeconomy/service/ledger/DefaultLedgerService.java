@@ -103,7 +103,7 @@ public final class DefaultLedgerService implements LedgerService {
             try {
                 currentStore().appendAll(batch);
             } catch (IOException | RuntimeException ex) {
-                logger.log(Level.WARNING, "[EzEconomy] Could not write " + batch.size() + " ledger entries", ex);
+                logger.log(Level.WARNING, "Could not write " + batch.size() + " ledger entries", ex);
             }
         }
     }
@@ -116,7 +116,7 @@ public final class DefaultLedgerService implements LedgerService {
                 try {
                     result.complete(currentStore().query(account, query));
                 } catch (IOException | RuntimeException ex) {
-                    logger.log(Level.WARNING, "[EzEconomy] Could not read ledger for " + account, ex);
+                    logger.log(Level.WARNING, "Could not read ledger for " + account, ex);
                     result.complete(empty(query));
                 }
             });
@@ -134,7 +134,7 @@ public final class DefaultLedgerService implements LedgerService {
                 try {
                     result.complete(currentStore().queryAll(query));
                 } catch (IOException | RuntimeException ex) {
-                    logger.log(Level.WARNING, "[EzEconomy] Could not read the audit log", ex);
+                    logger.log(Level.WARNING, "Could not read the audit log", ex);
                     result.complete(empty(query));
                 }
             });
@@ -164,7 +164,7 @@ public final class DefaultLedgerService implements LedgerService {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(legacyDir, "*.log")) {
             for (Path p : stream) files.add(p);
         } catch (IOException ex) {
-            logger.log(Level.WARNING, "[EzEconomy] Could not list the old ledger files", ex);
+            logger.log(Level.WARNING, "Could not list the old ledger files", ex);
             return;
         }
         if (files.isEmpty()) return;
@@ -188,11 +188,11 @@ public final class DefaultLedgerService implements LedgerService {
                 done = legacyDir.resolveSibling(legacyDir.getFileName() + ".imported-" + i);
             }
             Files.move(legacyDir, done);
-            logger.info("[EzEconomy] Imported " + imported + " transaction history entries into the storage backend.");
+            logger.info("Imported " + imported + " transaction history entries into the storage backend.");
         } catch (IOException | RuntimeException ex) {
             // The folder stays in place, so the import is retried the next time the store changes.
             importedInto = null;
-            logger.log(Level.WARNING, "[EzEconomy] Importing the old transaction history failed", ex);
+            logger.log(Level.WARNING, "Importing the old transaction history failed", ex);
         }
     }
 
@@ -210,7 +210,7 @@ public final class DefaultLedgerService implements LedgerService {
         executor.shutdown();
         try {
             if (!executor.awaitTermination(15, TimeUnit.SECONDS)) {
-                logger.warning("[EzEconomy] Gave up writing transaction history; " + unwritten.size()
+                logger.warning("Gave up writing transaction history; " + unwritten.size()
                         + " entries were not saved.");
                 executor.shutdownNow();
             }

@@ -9,6 +9,17 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ---
 
+## [3.5.1] - 2026-12-29
+
+Stops the MySQL latency messages that filled the console every 60 seconds. No config changes are required.
+
+### Fixed
+
+- MySQL storage logged average deposit and withdraw latency every 60 seconds even with `debug: false`. These lines now appear only with `debug: true`.
+- Console messages from the plugin showed the prefix twice (`[EzEconomy] [EzEconomy]`).
+
+---
+
 ## [3.5.0] - 2026-12-26
 
 Fixes server freezes when other plugins pay or charge players and banks through Vault, and transaction history lost on shutdown. No config changes are required.

@@ -146,7 +146,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                  ResultSet rs = st.executeQuery("SELECT id, balance FROM " + name + invalid)) {
                 while (rs.next()) {
                     found++;
-                    plugin.getLogger().warning("[EzEconomy] Resetting invalid balance to 0 in " + name + ": "
+                    plugin.getLogger().warning("Resetting invalid balance to 0 in " + name + ": "
                             + rs.getString(1) + " was " + rs.getString(2));
                 }
             }
@@ -214,7 +214,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     transactions.add(new Transaction(uuid, currency, tm.getAmount(), tm.getTimestamp()));
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite getTransactions failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("SQLite getTransactions failed for " + uuid + " (" + currency + "): " + e.getMessage());
             }
         }
         return transactions;
@@ -313,7 +313,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 putCached(balanceCacheKey(uuid, currency), value);
                 return value;
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite getBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("SQLite getBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
             }
             return 0.0;
         }
@@ -376,7 +376,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     StorageProvider.collectKnownPlayer(out, pm.getId(), pm.getName());
                 }
             } catch (StorageException e) {
-                plugin.getLogger().warning("[EzEconomy] SQLite getKnownPlayers failed: " + e.getMessage());
+                plugin.getLogger().warning("SQLite getKnownPlayers failed: " + e.getMessage());
             }
         }
         return out;
@@ -388,7 +388,7 @@ public class SQLiteStorageProvider implements StorageProvider {
             try {
                 return !balanceRepo.query(BalanceModel.queryBuilder().whereEquals("uuid", uuid.toString()).limit(1).build()).isEmpty();
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite playerExists failed for " + uuid + ": " + e.getMessage());
+                plugin.getLogger().severe("SQLite playerExists failed for " + uuid + ": " + e.getMessage());
                 return false;
             }
         }
@@ -411,7 +411,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                         try { playerRepo.save(PlayerModel.create(uuid, name, display)); } catch (StorageException ignored) {}
                         return;
                     } catch (StorageException e) {
-                        plugin.getLogger().severe("[EzEconomy] SQLite setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                        plugin.getLogger().severe("SQLite setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
                         return;
                     }
                 }
@@ -430,7 +430,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 String display = (of instanceof org.bukkit.entity.Player) ? ((org.bukkit.entity.Player) of).getDisplayName() : name;
                 try { playerRepo.save(PlayerModel.create(uuid, name, display)); } catch (StorageException ignored) {}
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("SQLite setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
             }
         }
     }
@@ -465,7 +465,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite depositAndGetBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("SQLite depositAndGetBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
@@ -491,7 +491,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 putCached(cacheKey, current);
                 return EconomyMutationResult.success(current);
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite withdrawAndGetBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("SQLite withdrawAndGetBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
@@ -510,7 +510,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     } catch (IllegalArgumentException ignored) {}
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite getAllBalances failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite getAllBalances failed: " + e.getMessage());
             }
         }
         return map;
@@ -558,7 +558,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 fromBefore = balanceRepo.find(BalanceModel.idFor(fromUuid, currency)).map(BalanceModel::getBalance).orElse(0.0);
                 toBefore = balanceRepo.find(BalanceModel.idFor(toUuid, currency)).map(BalanceModel::getBalance).orElse(0.0);
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite transfer balance read failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite transfer balance read failed: " + e.getMessage());
                 return com.skyblockexp.ezeconomy.storage.TransferResult.failure(0.0, 0.0);
             }
 
@@ -593,7 +593,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 EventDispatcher.fireSync(plugin, post);
                 return tr;
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite transfer failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite transfer failed: " + e.getMessage());
                 return com.skyblockexp.ezeconomy.storage.TransferResult.failure(fromBefore, toBefore);
             }
         } finally {
@@ -654,7 +654,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                         bankMemberRepo.save(BankMemberModel.create(name, owner, true));
                         return true;
                     } catch (StorageException e) {
-                        plugin.getLogger().severe("[EzEconomy] SQLite createBank failed: " + e.getMessage());
+                        plugin.getLogger().severe("SQLite createBank failed: " + e.getMessage());
                         return false;
                     }
                 }
@@ -671,7 +671,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 bankMemberRepo.save(BankMemberModel.create(name, owner, true));
                 return true;
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite createBank failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite createBank failed: " + e.getMessage());
                 return false;
             }
         }
@@ -693,7 +693,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                         bankMemberRepo.deleteWhere("bank", name);
                         return !existing.isEmpty();
                     } catch (StorageException e) {
-                        plugin.getLogger().severe("[EzEconomy] SQLite deleteBank failed: " + e.getMessage());
+                        plugin.getLogger().severe("SQLite deleteBank failed: " + e.getMessage());
                         return false;
                     }
                 }
@@ -711,7 +711,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 bankMemberRepo.deleteWhere("bank", name);
                 return !existing.isEmpty();
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite deleteBank failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite deleteBank failed: " + e.getMessage());
                 return false;
             }
         }
@@ -723,7 +723,7 @@ public class SQLiteStorageProvider implements StorageProvider {
             try {
                 return !bankRepo.query(BankModel.queryBuilder().whereEquals("name", name).build()).isEmpty();
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite bankExists failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite bankExists failed: " + e.getMessage());
                 return false;
             }
         }
@@ -793,7 +793,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                         EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount))));
                         return true;
                     } catch (StorageException e) {
-                        plugin.getLogger().severe("[EzEconomy] SQLite tryWithdrawBank failed: " + e.getMessage());
+                        plugin.getLogger().severe("SQLite tryWithdrawBank failed: " + e.getMessage());
                         return false;
                     }
                 }
@@ -816,7 +816,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_WITHDRAW, true, BigDecimal.valueOf(current), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.subtract(current, amount))));
                 return true;
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite tryWithdrawBank failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite tryWithdrawBank failed: " + e.getMessage());
                 return false;
             }
         }
@@ -841,7 +841,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                         EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount))));
                         return;
                     } catch (StorageException e) {
-                        plugin.getLogger().severe("[EzEconomy] SQLite depositBank failed: " + e.getMessage());
+                        plugin.getLogger().severe("SQLite depositBank failed: " + e.getMessage());
                         return;
                     }
                 }
@@ -861,7 +861,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 putCached(bankBalanceCacheKey(name, currency), com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount));
                 EventDispatcher.fireSync(plugin, new BankPostTransactionEvent(name, null, BigDecimal.valueOf(amount), TransactionType.BANK_DEPOSIT, true, BigDecimal.valueOf(before), BigDecimal.valueOf(com.skyblockexp.ezeconomy.util.DecimalMath.add(before, amount))));
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite depositBank failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite depositBank failed: " + e.getMessage());
             }
         }
     }
@@ -889,7 +889,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     return EconomyMutationResult.success(updated);
                 }
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite depositBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite depositBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             } finally {
                 if (token != null) lm.release(bankId, token);
@@ -904,7 +904,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite depositBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite depositBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
@@ -935,7 +935,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     return EconomyMutationResult.success(updated);
                 }
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite withdrawBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite withdrawBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             } finally {
                 if (token != null) lm.release(bankId, token);
@@ -952,7 +952,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 putCached(cacheKey, updated);
                 return EconomyMutationResult.success(updated);
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite withdrawBankAndGetBalance failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite withdrawBankAndGetBalance failed: " + e.getMessage());
                 return EconomyMutationResult.failure(0.0, "Storage failure");
             }
         }
@@ -965,7 +965,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 return bankRepo.query(BankModel.queryBuilder().build()).stream()
                     .map(BankModel::getName).collect(java.util.stream.Collectors.toSet());
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite getBanks failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite getBanks failed: " + e.getMessage());
                 return new HashSet<>();
             }
         }
@@ -1098,7 +1098,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                 nameLookup.members(bankMemberRepo).get()
                     .forEach(m -> { try { set.add(UUID.fromString(m.getMemberUuid())); } catch (IllegalArgumentException ignored) {} });
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite getBankMembers failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite getBankMembers failed: " + e.getMessage());
             }
         }
         return set;
@@ -1110,7 +1110,7 @@ public class SQLiteStorageProvider implements StorageProvider {
             try {
                 transactionRepo.save(TransactionModel.fromTransaction(tx));
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite logTransaction failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite logTransaction failed: " + e.getMessage());
             }
         }
     }
@@ -1127,7 +1127,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     stmt.executeUpdate();
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] SQLite insertPendingNotification failed: " + e.getMessage());
+                plugin.getLogger().warning("SQLite insertPendingNotification failed: " + e.getMessage());
             }
         }
     }
@@ -1157,7 +1157,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     }
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] SQLite pollPendingNotifications failed: " + e.getMessage());
+                plugin.getLogger().warning("SQLite pollPendingNotifications failed: " + e.getMessage());
             }
         }
         return messages;
@@ -1175,7 +1175,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     stmt.executeUpdate();
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] SQLite cleanupOldNotifications failed: " + e.getMessage());
+                plugin.getLogger().warning("SQLite cleanupOldNotifications failed: " + e.getMessage());
             }
         }
     }
@@ -1198,7 +1198,7 @@ public class SQLiteStorageProvider implements StorageProvider {
                     } catch (IllegalArgumentException ignored) {}
                 }
             } catch (StorageException e) {
-                plugin.getLogger().severe("[EzEconomy] SQLite previewOrphanedPlayers failed: " + e.getMessage());
+                plugin.getLogger().severe("SQLite previewOrphanedPlayers failed: " + e.getMessage());
             }
         }
         return orphaned;

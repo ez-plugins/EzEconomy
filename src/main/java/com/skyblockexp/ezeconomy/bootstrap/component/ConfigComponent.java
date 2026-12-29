@@ -110,7 +110,7 @@ public class ConfigComponent implements BootstrapComponent {
         if (plugin.getConfig().getDouble(path, 0.0) != 0.012 || 0.012 * back <= 0.9) return;
         plugin.getConfig().set(path, 0.01);
         plugin.saveConfig();
-        plugin.getLogger().warning("[EzEconomy] Changed the euro to gem conversion rate from 0.012 to 0.01 in config.yml;"
+        plugin.getLogger().warning("Changed the euro to gem conversion rate from 0.012 to 0.01 in config.yml;"
                 + " the old default allowed converting back and forth for profit.");
     }
 
