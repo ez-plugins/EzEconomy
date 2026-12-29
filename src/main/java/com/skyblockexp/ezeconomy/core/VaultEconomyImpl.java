@@ -737,7 +737,7 @@ public class VaultEconomyImpl implements Economy {
     }
 
     private void logFlushFailure(PendingWrite pending, BigDecimal amount, String reason) {
-        plugin.getLogger().severe("[EzEconomy] Fast Vault balance flush failed, change of " + amount.toPlainString()
+        plugin.getLogger().severe("Fast Vault balance flush failed, change of " + amount.toPlainString()
                 + " " + pending.description + " was not saved: " + reason);
     }
 
@@ -773,7 +773,7 @@ public class VaultEconomyImpl implements Economy {
         executor.shutdown();
         try {
             if (!executor.awaitTermination(Math.max(1L, fastVaultMutationShutdownTimeoutMs), TimeUnit.MILLISECONDS)) {
-                plugin.getLogger().warning("[EzEconomy] Timed out waiting for fast Vault balance flush; forcing shutdown.");
+                plugin.getLogger().warning("Timed out waiting for fast Vault balance flush; forcing shutdown.");
                 executor.shutdownNow();
                 return;
             }

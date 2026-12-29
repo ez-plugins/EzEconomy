@@ -167,7 +167,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                         .append("timestamp", tx.getTimestamp());
                 transactions.insertOne(doc);
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] MongoDB logTransaction failed: " + e.getMessage());
+                plugin.getLogger().severe("MongoDB logTransaction failed: " + e.getMessage());
             }
         }
     }
@@ -190,7 +190,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                     transactions.add(new Transaction(uuid, currency, amount, timestamp));
                 }
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] MongoDB getTransactions failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                plugin.getLogger().severe("MongoDB getTransactions failed for " + uuid + " (" + currency + "): " + e.getMessage());
             }
         }
         return transactions;
@@ -210,7 +210,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                         if (doc != null) return doc.getDouble("balance");
                         return 0.0;
                     } catch (Exception e) {
-                        plugin.getLogger().severe("[EzEconomy] Mongo getBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                        plugin.getLogger().severe("Mongo getBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
                         return 0.0;
                     }
                 }
@@ -296,7 +296,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                         balances.updateOne(query, update, new UpdateOptions().upsert(true));
                         return;
                     } catch (Exception e) {
-                        plugin.getLogger().severe("[EzEconomy] Mongo setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                        plugin.getLogger().severe("Mongo setBalance failed for " + uuid + " (" + currency + "): " + e.getMessage());
                         return;
                     }
                 }
@@ -333,7 +333,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                         Document updated = balances.findOneAndUpdate(query, update);
                         return updated != null;
                     } catch (Exception e) {
-                        plugin.getLogger().severe("[EzEconomy] Mongo tryWithdraw failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                        plugin.getLogger().severe("Mongo tryWithdraw failed for " + uuid + " (" + currency + "): " + e.getMessage());
                         return false;
                     }
                 }
@@ -370,7 +370,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                         balances.updateOne(query, update, new UpdateOptions().upsert(true));
                         return;
                     } catch (Exception e) {
-                        plugin.getLogger().severe("[EzEconomy] Mongo deposit failed for " + uuid + " (" + currency + "): " + e.getMessage());
+                        plugin.getLogger().severe("Mongo deposit failed for " + uuid + " (" + currency + "): " + e.getMessage());
                         return;
                     }
                 }
@@ -402,7 +402,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                         Document doc = balances.find(new Document("uuid", uuid.toString())).first();
                         return doc != null;
                     } catch (Exception e) {
-                        plugin.getLogger().severe("[EzEconomy] MongoDB playerExists failed for " + uuid + ": " + e.getMessage());
+                        plugin.getLogger().severe("MongoDB playerExists failed for " + uuid + ": " + e.getMessage());
                         return false;
                     }
                 }
@@ -417,7 +417,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                 Document doc = balances.find(new Document("uuid", uuid.toString())).first();
                 return doc != null;
             } catch (Exception e) {
-                plugin.getLogger().severe("[EzEconomy] MongoDB playerExists failed for " + uuid + ": " + e.getMessage());
+                plugin.getLogger().severe("MongoDB playerExists failed for " + uuid + ": " + e.getMessage());
                 return false;
             }
         }
@@ -434,7 +434,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                     StorageProvider.collectKnownPlayer(out, doc.getString("uuid"), doc.getString("name"));
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] MongoDB getKnownPlayers failed: " + e.getMessage());
+                plugin.getLogger().warning("MongoDB getKnownPlayers failed: " + e.getMessage());
             }
         }
         return out;
@@ -761,7 +761,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                         .append("created_at", System.currentTimeMillis());
                 notifications.insertOne(doc);
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] MongoDB insertPendingNotification failed: " + e.getMessage());
+                plugin.getLogger().warning("MongoDB insertPendingNotification failed: " + e.getMessage());
             }
         }
     }
@@ -781,7 +781,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                     notifications.deleteMany(new Document("uuid", targetUuid.toString()));
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] MongoDB pollPendingNotifications failed: " + e.getMessage());
+                plugin.getLogger().warning("MongoDB pollPendingNotifications failed: " + e.getMessage());
             }
         }
         return messages;
@@ -795,7 +795,7 @@ public class MongoDBStorageProvider implements StorageProvider {
                 long cutoff = System.currentTimeMillis() - olderThanMs;
                 notifications.deleteMany(new Document("created_at", new Document("$lt", cutoff)));
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] MongoDB cleanupOldNotifications failed: " + e.getMessage());
+                plugin.getLogger().warning("MongoDB cleanupOldNotifications failed: " + e.getMessage());
             }
         }
     }

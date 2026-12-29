@@ -34,7 +34,7 @@ EzEconomy is published through [JitPack](https://jitpack.io/#ez-plugins/EzEconom
 <dependency>
     <groupId>com.github.ez-plugins.EzEconomy</groupId>
     <artifactId>ezeconomy-bukkit</artifactId>
-    <version>v3.5.0</version>
+    <version>v3.5.1</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -47,7 +47,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'com.github.ez-plugins.EzEconomy:ezeconomy-bukkit:v3.5.0'
+    compileOnly 'com.github.ez-plugins.EzEconomy:ezeconomy-bukkit:v3.5.1'
 }
 ```
 

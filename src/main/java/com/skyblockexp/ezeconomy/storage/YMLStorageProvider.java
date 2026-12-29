@@ -117,7 +117,7 @@ public class YMLStorageProvider implements StorageProvider {
         } catch (NoSuchFileException missing) {
             return yaml;
         } catch (IOException | InvalidConfigurationException e) {
-            plugin.getLogger().severe("[EzEconomy] Cannot load " + file + ": " + e.getMessage());
+            plugin.getLogger().severe("Cannot load " + file + ": " + e.getMessage());
         }
         return yaml;
     }
@@ -829,7 +829,7 @@ public class YMLStorageProvider implements StorageProvider {
                 cfg.set(key, existing);
                 write(notifFile, cfg);
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] YML insertPendingNotification failed: " + e.getMessage());
+                plugin.getLogger().warning("YML insertPendingNotification failed: " + e.getMessage());
             }
         }
     }
@@ -849,7 +849,7 @@ public class YMLStorageProvider implements StorageProvider {
                     write(notifFile, cfg);
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] YML pollPendingNotifications failed: " + e.getMessage());
+                plugin.getLogger().warning("YML pollPendingNotifications failed: " + e.getMessage());
             }
         }
         return messages;

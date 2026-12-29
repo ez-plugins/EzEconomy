@@ -34,7 +34,7 @@ public class BackgroundPersistenceService {
     public void submitPlayerSave(UUID uuid, String name, String displayName) {
         PlayerSave ps = new PlayerSave(uuid, name, displayName);
         if (!queue.offer(ps)) {
-            plugin.getLogger().warning("[EzEconomy] Background persistence queue full; dropping player save for " + uuid);
+            plugin.getLogger().warning("Background persistence queue full; dropping player save for " + uuid);
         }
     }
 
@@ -53,7 +53,7 @@ public class BackgroundPersistenceService {
                 Thread.currentThread().interrupt();
                 break;
             } catch (Throwable t) {
-                plugin.getLogger().warning("[EzEconomy] Background persistence error: " + t.getMessage());
+                plugin.getLogger().warning("Background persistence error: " + t.getMessage());
             }
         }
     }
@@ -69,7 +69,7 @@ public class BackgroundPersistenceService {
                 ps.executeUpdate();
                 return;
             } catch (SQLException e) {
-                plugin.getLogger().warning("[EzEconomy] Background player save failed (pooled): " + e.getMessage());
+                plugin.getLogger().warning("Background player save failed (pooled): " + e.getMessage());
             }
         }
         // If pool unavailable, try DriverManager fallback (best-effort)

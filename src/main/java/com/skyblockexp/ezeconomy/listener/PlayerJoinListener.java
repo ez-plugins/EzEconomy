@@ -87,9 +87,9 @@ public class PlayerJoinListener implements Listener {
         java.util.concurrent.CompletableFuture.runAsync(() -> {
             try {
                 storage.createBank(bankName, ownerUuid);
-                plugin.getLogger().fine("[EzEconomy] Auto-created bank '" + bankName + "' for " + player.getName());
+                plugin.getLogger().fine("Auto-created bank '" + bankName + "' for " + player.getName());
             } catch (Exception e) {
-                plugin.getLogger().warning("[EzEconomy] Failed to auto-create bank for " + bankName + ": " + e.getMessage());
+                plugin.getLogger().warning("Failed to auto-create bank for " + bankName + ": " + e.getMessage());
             }
         });
     }

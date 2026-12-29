@@ -102,7 +102,7 @@ public final class EventDispatcher {
     // -----------------------------------------------------------------------
 
     private static void logDispatchFailure(Logger logger, Event event, Exception cause) {
-        logger.warning("[EzEconomy] Failed to dispatch " + event.getClass().getSimpleName()
+        logger.warning("Failed to dispatch " + event.getClass().getSimpleName()
                 + " on the main thread: " + cause.getMessage());
     }
 }
