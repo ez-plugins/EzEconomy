@@ -13,7 +13,7 @@
 
 Install only one EzEconomy Bukkit jar in `plugins/`.
 
-**Available languages**: English, Español, Nederlands, 中国人, Français
+**Available languages**: English, Español, Nederlands, 中文, Français
 
 **Full documentation**: [Available on Github.com](https://github.com/ez-plugins/EzEconomy/blob/main/README.md)
 
