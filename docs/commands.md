@@ -19,11 +19,14 @@ Permissions shown in parentheses are required to run the command. Commands witho
 | `/currency [currency]` | View or set your preferred currency. | `ezeconomy.currency` |
 | `/currency convert <from> <to> <amount>` | Use  to convert between currencies. | `ezeconomy.currency` |
 | `/eco give <player> <amount> [currency]` | Add funds to a player. Optional currency (multi-currency). | `ezeconomy.eco.give` (or `ezeconomy.eco`) |
+| `/eco give * <amount> [currency]` | Create funds for every online player; nothing is taken from the sender. See [Give to all](#give-to-all-eco-give-). | `ezeconomy.eco.give` (or `ezeconomy.eco`) |
 | `/eco take <player> <amount> [currency]` | Remove funds from a player. Optional currency (multi-currency). | `ezeconomy.eco.take` (or `ezeconomy.eco`) |
 | `/eco set <player> <amount> [currency]` | Set a player's balance. Optional currency (multi-currency). | `ezeconomy.eco.set` (or `ezeconomy.eco`) |
 | `/eco history <player> [page] [filter] [currency]` | View a player's transaction history. | `ezeconomy.eco.history` (or `ezeconomy.eco`) |
 | `/ezeconomy audit <player\|*> [page] [filter] [currency] [since:<time>] [by:<name>]` | Audit log of one or all accounts. See [Transaction history](feature/transaction-history.md). | `ezeconomy.audit` |
 | `/ezeconomy rollback <player> <time> [confirm]` | Preview or apply a rollback of a player's recorded changes. | `ezeconomy.rollback` |
+| `/ezeconomy export [file]` | Write all player balances to a CSV file. See [Export and import](#export-and-import-balances). | `ezeconomy.export` |
+| `/ezeconomy import <file\|essentials\|cmi\|xconomy> [confirm]` | Preview or add balances from a CSV file or another economy plugin, without overwriting any. | `ezeconomy.import` |
 | `/eco gui` | Open the administrative economy GUI (if enabled). | `ezeconomy.eco.gui` (or `ezeconomy.eco`) |
 
 ## Bank Commands
@@ -99,6 +102,50 @@ Using `/pay * <amount>` sends the specified amount to multiple recipients at onc
   - By default the command enumerates online players via the server; enabling `pay.pay_all.include_offline` uses the storage provider to enumerate stored balances and may include offline-only accounts.
   - A summary message (`paid_all_summary`) is sent to the sender after successful execution. Recipients receive the standard payment notification if they are online.
   - Large recipient sets or mixed-currency conversions may increase execution time; consider enabling the feature only for trusted admins and ensure backup/monitoring is in place.
+
+## Give to all (`/eco give *`)
+
+`/eco give * <amount> [currency]` gives the amount to every online player, the sender included. Unlike
+`/pay *`, the money is created, not taken from anyone. Set `eco.give_all.include_offline: true`
+(default: `false`) to include every account in storage.
+
+## Export and import balances
+
+Files live in `plugins/EzEconomy/exports/`.
+
+1. `/ezeconomy export [file]` writes `uuid,name,currency,balance` rows for the currencies in use. An
+   existing file is never replaced.
+2. Put the file (or one made from another plugin's data) in the `exports` folder of the new server.
+3. `/ezeconomy import <file>` shows how many balances would be added, how many accounts already have
+   one, and which lines are invalid. Add `confirm` to import.
+
+- An account that already has a balance in that currency keeps it, even if that balance is zero. Import
+  before players join if your server creates balances on join (`store-on-join.enabled`).
+- Leave `uuid` empty to match a row by player name. Only players the server or storage knows are found.
+  Do this when the two servers differ in online mode, as the UUIDs differ then.
+- An empty `currency` means the default currency. Unknown currencies are reported as invalid.
+- Bank balances and transaction history are not included.
+
+### Import from another economy plugin
+
+`/ezeconomy import essentials`, `cmi` or `xconomy` reads that plugin's data directly into the default
+currency. As with a file, it only previews until you add `confirm`, and it never overwrites a balance.
+The other plugin's data is only read.
+
+1. Stop the server, remove the other economy plugin's jar but keep its folder in `plugins/`, and start
+   again. This stops it from changing balances during the move.
+2. Run `/ezeconomy import <plugin>`, check the counts, then add `confirm`.
+
+| Plugin | What is read |
+| --- | --- |
+| EssentialsX | `plugins/Essentials/userdata/*.yml`. NPC accounts are skipped. |
+| XConomy | SQLite (`playerdata/data.db`) or MySQL/MariaDB, as set in `plugins/XConomy/database.yml`. Non-player accounts are skipped. |
+| CMI | `plugins/CMI/cmi.sqlite.db`. If CMI uses MySQL, first run `/cmi migratedatabase` to move it to SQLite, while CMI is still installed. |
+
+Negative balances (debt) are not imported and are listed as left out.
+
+Large imports run in the background and report progress to the server log. If the server stops during
+one, run the same command again: it adds only the balances that are still missing.
 
 ### Command Aliases
 

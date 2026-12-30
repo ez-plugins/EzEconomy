@@ -128,11 +128,31 @@ public interface StorageProvider {
     }
 
     /**
+     * Runs a group of writes, in one database transaction where the provider can, so that large
+     * imports do not commit every row on its own. The writes run on the calling thread.
+     * @param writes calls to this provider's mutation methods
+     */
+    default void runBatch(Runnable writes) {
+        writes.run();
+    }
+
+    /**
      * Gets all player balances for a currency.
      * @param currency Currency identifier
      * @return Map of UUID to balance
      */
     Map<UUID, Double> getAllBalances(String currency);
+
+    /**
+     * Gets the balances the backend actually holds for a currency: an account that never had one is
+     * absent, unlike one whose balance is zero. Override if {@link #getAllBalances(String)} also
+     * lists accounts without a record.
+     * @param currency Currency identifier
+     * @return Map of UUID to balance
+     */
+    default Map<UUID, Double> getStoredBalances(String currency) {
+        return getAllBalances(currency);
+    }
 
     /**
      * Removes balances for UUIDs that do not resolve to a known player.

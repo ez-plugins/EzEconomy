@@ -19,11 +19,21 @@ tab-complete:
   include-offline: false
   min-offline-chars: 3 # Offline names are only suggested after this many typed characters
 
+# /eco give * creates money for every online player
+eco:
+  give_all:
+    include_offline: false # true: every account in storage gets it too
+
 # Daily login reward (optional)
 daily-reward:
   enabled: false
   amount: 100
   currency: default
+  # To reward several currencies at once, list them here; this replaces amount and currency above.
+  # Currencies other than the default need multi-currency to be enabled.
+  # rewards:
+  #   dollar: 100
+  #   gem: 5
   cooldown-hours: 24
   permission: ezeconomy.daily
   message: "&aYou received &e%amount% %currency% &afor your daily login!"

@@ -95,8 +95,20 @@ public class EzEconomyPlugin extends JavaPlugin {
         return metrics;
     }
 
+    /** Held by a bulk import while it writes one batch and its history, off the main thread. */
+    private final Object bulkWriteLock = new Object();
+
+    public Object getBulkWriteLock() {
+        return bulkWriteLock;
+    }
+
     @Override
     public void onDisable() {
+        // Let an import finish its batch before the history and storage close. The plugin already
+        // reports itself disabled here, so no further batch starts.
+        synchronized (bulkWriteLock) {
+            // Nothing to do while holding it.
+        }
         if (this.ledgerService != null) {
             this.ledgerService.shutdown();
             this.ledgerService = null;

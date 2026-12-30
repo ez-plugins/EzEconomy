@@ -333,6 +333,20 @@ public class YMLStorageProvider implements StorageProvider {
 
     @Override
     public java.util.Map<UUID, Double> getAllBalances(String currency) {
+        return readBalances(currency, false);
+    }
+
+    @Override
+    public java.util.Map<UUID, Double> getStoredBalances(String currency) {
+        return readBalances(currency, true);
+    }
+
+    /** False if this account has no file of its own: files are named by username and it has none. */
+    public boolean canStore(UUID uuid) {
+        return !"username".equals(namingScheme) || Bukkit.getOfflinePlayer(uuid).getName() != null;
+    }
+
+    private java.util.Map<UUID, Double> readBalances(String currency, boolean storedOnly) {
         java.util.Map<UUID, Double> map = new java.util.HashMap<>();
         File[] files = dataFolder.listFiles((dir, name) -> name.endsWith(".yml"));
         if (files == null) return map;
@@ -370,6 +384,9 @@ public class YMLStorageProvider implements StorageProvider {
                     }
                 }
                 if (uuid == null) {
+                    continue;
+                }
+                if (storedOnly && !pdata.contains("balances." + currency)) {
                     continue;
                 }
                 double bal = pdata.getDouble("balances." + currency, 0.0);

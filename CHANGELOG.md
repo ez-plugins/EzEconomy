@@ -7,6 +7,12 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ## [Unreleased]
 
+### Added
+
+- `/ezeconomy export [file]` and `/ezeconomy import <file> [confirm]` move balances as CSV. An import only adds balances an account does not have yet, and can read EssentialsX, CMI and XConomy data directly (`/ezeconomy import essentials|cmi|xconomy`). Permissions: `ezeconomy.export`, `ezeconomy.import`.
+- `/eco give * <amount> [currency]` gives money to every online player without taking it from anyone. `eco.give_all.include_offline` includes all stored accounts.
+- `daily-reward.rewards` pays the daily reward in several currencies at once. Without it, `amount` and `currency` work as before.
+
 ---
 
 ## [3.5.1] - 2026-12-29

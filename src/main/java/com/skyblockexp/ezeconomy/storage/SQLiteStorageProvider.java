@@ -55,6 +55,8 @@ public class SQLiteStorageProvider implements StorageProvider {
     private Connection connection;
     private String table;
     private final Object lock = new Object();
+    /** Cache keys written by the batch in progress, so a rollback can drop them. Guarded by lock. */
+    private java.util.List<String> batchedKeys;
     private final YamlConfiguration dbConfig;
     private EzSQLiteJdbcStore jdbcStore;
     private ModelRepository<BalanceModel>     balanceRepo;
@@ -179,6 +181,7 @@ public class SQLiteStorageProvider implements StorageProvider {
     }
 
     private void putCached(String key, double value) {
+        if (batchedKeys != null) batchedKeys.add(key);
         if (!balanceCacheEnabled) return;
         try {
             CacheProvider<String, Double> cache = CacheManager.getProvider();
@@ -603,8 +606,39 @@ public class SQLiteStorageProvider implements StorageProvider {
 
     @Override
     public void shutdown() {
-        closeHotStatements();
-        try { if (connection != null) connection.close(); } catch (SQLException ignored) {}
+        // Waits for a batch in progress to commit instead of closing the connection under it.
+        synchronized (lock) {
+            closeHotStatements();
+            try { if (connection != null) connection.close(); } catch (SQLException ignored) {}
+        }
+    }
+
+    @Override
+    public void runBatch(Runnable writes) {
+        synchronized (lock) {
+            boolean committed = false;
+            batchedKeys = new java.util.ArrayList<>();
+            try {
+                connection.setAutoCommit(false);
+                writes.run();
+                connection.commit();
+                committed = true;
+            } catch (SQLException e) {
+                throw new IllegalStateException("SQLite batch failed: " + e.getMessage(), e);
+            } finally {
+                java.util.List<String> keys = batchedKeys;
+                batchedKeys = null;
+                try {
+                    if (!committed) {
+                        connection.rollback();
+                        if (balanceCacheEnabled) keys.forEach(key -> CacheManager.<String, Double>getProvider().remove(key));
+                    }
+                    connection.setAutoCommit(true);
+                } catch (SQLException e) {
+                    plugin.getLogger().severe("SQLite could not end a batch: " + e.getMessage());
+                }
+            }
+        }
     }
 
     private void ensureHotStatements() throws SQLException {

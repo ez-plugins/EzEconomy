@@ -25,10 +25,12 @@ Note: New installs should prefer the `ezeconomy.user.*` namespace (for example `
 | Permission | Description | Default |
 | --- | --- | --- |
 | `ezeconomy.eco` | Umbrella admin permission for economy operations (legacy). Prefer granting granular sub-permissions below. | op |
-| `ezeconomy.eco.give` | Allows `/eco give <player> <amount>`. | op |
+| `ezeconomy.eco.give` | Allows `/eco give <player\|*> <amount>`. | op |
 | `ezeconomy.eco.take` | Allows `/eco take <player> <amount>`. | op |
 | `ezeconomy.eco.set` | Allows `/eco set <player> <amount>`. | op |
 | `ezeconomy.audit` | Allows `/ezeconomy audit`. | op |
+| `ezeconomy.export` | Allows `/ezeconomy export`. | op |
+| `ezeconomy.import` | Allows `/ezeconomy import`. | op |
 | `ezeconomy.rollback` | Allows `/ezeconomy rollback`. | op |
 | `ezeconomy.eco.history` | Allows `/eco history <player>`. | op |
 | `ezeconomy.history` | Allows `/balance history` (own transaction history). | everyone |

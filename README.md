@@ -79,6 +79,8 @@ EzEconomy is designed for performance, reliability, and operational clarity. Hig
 - **/balance <player>**: View another player's balance (`ezeconomy.balance.others`)
 - **/eco gui**: Open the `/eco` administrative GUI (if enabled). Permission: `ezeconomy.eco.gui` (default: allowed for everyone).
 - **/eco give <player> <amount> [currency]**: Add funds to a player. Optional currency (multi-currency). Permission: `ezeconomy.eco.give` (or the umbrella `ezeconomy.eco`).
+- **/eco give * <amount> [currency]**: Give money to all online players without taking it from anyone. Permission: `ezeconomy.eco.give`.
+- **/ezeconomy export [file]** and **/ezeconomy import <file|essentials|cmi|xconomy> [confirm]**: Move balances from CSV, EssentialsX, CMI or XConomy without overwriting any. Permissions: `ezeconomy.export`, `ezeconomy.import`. See [Commands](docs/commands.md).
 - **/eco take <player> <amount> [currency]**: Remove funds from a player. Optional currency (multi-currency). Permission: `ezeconomy.eco.take` (or the umbrella `ezeconomy.eco`).
 - **/eco set <player> <amount> [currency]**: Set a player's balance. Optional currency (multi-currency). Permission: `ezeconomy.eco.set` (or the umbrella `ezeconomy.eco`).
 - **/baltop [amount]**: Show top balances
