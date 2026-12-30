@@ -198,3 +198,6 @@ EzEconomy supports custom storage backends (YML, MySQL, SQLite, MongoDB, or your
 [*]See the JavaDoc in [icode]StorageProvider.java[/icode] for required methods.
 [/LIST]
 [CENTER][URL='https://www.spigotmc.org/resources/authors/shadow48402.25936/'][IMG]https://i.ibb.co/PzfjNjh0/ezplugins-try-other-plugins.png[/IMG][/URL][/CENTER]
+
+[CENTER][URL='https://discord.gg/yWP95XfmBS'][IMG]https://raw.githubusercontent.com/ez-plugins/EzEconomy/v3.x/docs/assets/listing/discord-pings-button.png[/IMG][/URL][/CENTER]
+Only want EzEconomy release news? Join the Discord and pick the EzEconomy role under Channels & Roles. Releases ping that role instead of everyone.
