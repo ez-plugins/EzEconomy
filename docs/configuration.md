@@ -173,6 +173,7 @@ sqlite:
   file: ezeconomy.db
   table: balances
   banksTable: banks
+  journal-mode: WAL   # or DELETE, see database.md
 ```
 
 **Recommended for**: single-server environments that want a lightweight database.
