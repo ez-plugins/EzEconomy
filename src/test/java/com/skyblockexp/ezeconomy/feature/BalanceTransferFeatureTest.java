@@ -117,11 +117,11 @@ public class BalanceTransferFeatureTest {
         admin.setOp(true);
 
         assertTrue(admin.performCommand("ezeconomy import old"));
-        finishAsync();
+        awaitReply(admin, "to add");
         assertEquals(0.0, storage.getBalance(fresh, "dollar"), 0.0001);
 
         assertTrue(admin.performCommand("ezeconomy import old confirm"));
-        finishAsync();
+        awaitReply(admin, "Imported");
         assertEquals(25.0, storage.getBalance(fresh, "dollar"), 0.0001);
         assertEquals(10.0, storage.getBalance(existing, "dollar"), 0.0001);
         Files.delete(folder.resolve("old.csv"));
@@ -179,7 +179,7 @@ public class BalanceTransferFeatureTest {
         admin.setOp(true);
 
         admin.performCommand("ezeconomy import essentials confirm");
-        finishAsync();
+        awaitReply(admin, "Imported");
 
         assertEquals(42.5, storage.getBalance(fresh, "dollar"), 0.0001);
         assertEquals(10.0, storage.getBalance(existing, "dollar"), 0.0001);
@@ -234,6 +234,23 @@ public class BalanceTransferFeatureTest {
              Statement statement = connection.createStatement()) {
             for (String sql : statements) statement.executeUpdate(sql);
         }
+    }
+
+    /**
+     * Waits for the command's reply. MockBukkit's {@code waitAsyncTasksFinished} can return before a
+     * worker thread has picked the task up, which made these tests fail on runners with few cores.
+     */
+    private void awaitReply(PlayerMock player, String expected) throws InterruptedException {
+        server.getScheduler().performOneTick();
+        long deadline = System.currentTimeMillis() + 10_000;
+        String message = player.nextMessage();
+        while (message == null || !message.contains(expected)) {
+            assertTrue(System.currentTimeMillis() < deadline, "no reply containing: " + expected);
+            Thread.sleep(10);
+            message = player.nextMessage();
+        }
+        // The task is running by now, so this waits for it to end and release the import lock.
+        server.getScheduler().waitAsyncTasksFinished();
     }
 
     private void finishAsync() {
