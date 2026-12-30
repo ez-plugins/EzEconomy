@@ -248,6 +248,9 @@ jobs:
         if: env.DISCORD_WEBHOOK != ''
         env:
           DISCORD_WEBHOOK: ${{ secrets.EZECONOMY_RELEASE_DISCORD_WEBHOOK }}
+          # Role ID of the "EzEconomy Tester" role on the Discord server (repo variable, not secret).
+          # When unset, the release is posted without pinging anyone.
+          DISCORD_ROLE_ID: ${{ vars.EZECONOMY_DISCORD_ROLE_ID }}
         run: |
           REPO="${{ github.repository }}"
           VERSION="${{ steps.meta.outputs.version }}"
@@ -265,7 +268,10 @@ jobs:
             --arg mr_legacy_url "$MODRINTH_LEGACY_URL" \
             --arg mr_modern_url "$MODRINTH_MODERN_URL" \
             --arg log     "$CHANGELOG" \
+            --arg role "$DISCORD_ROLE_ID" \
             '{
+              content: (if $role != "" then "<@&" + $role + ">" else null end),
+              allowed_mentions: { parse: [], roles: (if $role != "" then [$role] else [] end) },
               embeds: [{
                 title:       (" EzEconomy " + $version + "  Stable Release"),
                 url:         $gh_url,

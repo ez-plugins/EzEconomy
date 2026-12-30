@@ -217,3 +217,7 @@ This allows you to use SQLite, MongoDB, Redis, or any other system for player ba
 - [⚠️ EzShops: Dynamic Shops GUI, Player Shops, Sell Hand/Inv](https://modrinth.com/plugin/ezshops)
 
 [![Try the other Minecraft plugins in the EzPlugins series](https://i.ibb.co/PzfjNjh0/ezplugins-try-other-plugins.png)](https://modrinth.com/collection/Q98Ov6dA)
+
+[![Get EzEconomy release pings on Discord](https://raw.githubusercontent.com/ez-plugins/EzEconomy/v3.x/docs/assets/listing/discord-pings-button.png)](https://discord.gg/yWP95XfmBS)
+
+Only want EzEconomy release news? Join the Discord and pick the EzEconomy role under Channels & Roles. Releases ping that role instead of everyone.
