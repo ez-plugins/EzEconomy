@@ -85,9 +85,16 @@ Uses a local SQLite database file for all data storage.
      file: "ezeconomy.db"  # Database file name
      table: "balances"     # Player balances table
      banksTable: "banks"   # Bank data table
+     journal-mode: "WAL"   # WAL (default) or DELETE
    ```
 
 3. No additional setup required - database and tables are created automatically.
+
+### Journal mode and backups
+
+SQLite runs in [WAL mode](https://www.sqlite.org/wal.html). While the server is running, recent changes can be in `ezeconomy.db-wal` next to the database, so copying `ezeconomy.db` alone can miss them. Stop the server before copying the database, or copy the `.db`, `.db-wal` and `.db-shm` files together.
+
+WAL does not work on network file systems. Set `journal-mode: DELETE` there.
 
 ### Table Structures
 

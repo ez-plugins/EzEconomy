@@ -100,6 +100,7 @@ public class SQLiteStorageProvider implements StorageProvider {
         try {
             File file = new File(plugin.getDataFolder(), this.fileName);
             connection = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
+            applyJournalMode(dbConfig.getString("sqlite.journal-mode", "WAL"));
             EzSQLiteJdbcStore tempJdbc = new EzSQLiteJdbcStore(connection);
             java.util.List<Object> noParams = java.util.Collections.emptyList();
             tempJdbc.executeUpdate(QueryBuilder.createTable(table).ifNotExists()
@@ -133,6 +134,30 @@ public class SQLiteStorageProvider implements StorageProvider {
         } catch (Exception e) {
             plugin.getLogger().severe("SQLite connection failed: " + e.getMessage());
             throw new RuntimeException("Failed to initialize SQLiteStorageProvider", e);
+        }
+    }
+
+    /**
+     * Sets how SQLite journals writes. WAL needs less disk work per commit than the rollback journal
+     * ({@code DELETE}). {@code synchronous=FULL} is kept so a committed balance survives a power cut.
+     * The mode is stored in the database file, so {@code DELETE} has to be set explicitly to go back.
+     * A failure is logged and leaves the database in the mode it was in.
+     */
+    private void applyJournalMode(String configured) {
+        String mode = "DELETE".equalsIgnoreCase(configured) ? "DELETE" : "WAL";
+        if (!mode.equalsIgnoreCase(configured)) {
+            plugin.getLogger().warning("Unknown sqlite.journal-mode '" + configured + "', using WAL.");
+        }
+        try (Statement st = connection.createStatement()) {
+            try (ResultSet rs = st.executeQuery("PRAGMA journal_mode=" + mode)) {
+                String actual = rs.next() ? rs.getString(1) : null;
+                if (!mode.equalsIgnoreCase(actual)) {
+                    plugin.getLogger().warning("SQLite kept journal mode '" + actual + "' instead of " + mode + ".");
+                }
+            }
+            st.execute("PRAGMA synchronous=FULL");
+        } catch (SQLException e) {
+            plugin.getLogger().warning("Could not set SQLite journal mode " + mode + ": " + e.getMessage());
         }
     }
 

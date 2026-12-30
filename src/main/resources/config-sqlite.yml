@@ -3,3 +3,5 @@ sqlite:
   file: ezeconomy.db
   table: balances
   banksTable: banks
+  # WAL (default) makes each write cheaper. Use DELETE if the plugin folder is on a network drive.
+  journal-mode: WAL

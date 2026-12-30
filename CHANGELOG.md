@@ -7,6 +7,11 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ## [Unreleased]
 
+### Changed
+
+- Bundled libraries updated: HikariCP 4.0.3 to 7.1.0 (MySQL connection pool), Micrometer 1.17.0 to 1.18.1, Lettuce 7.6.0 to 7.9.0 (Redis add-on).
+- SQLite storage now uses WAL journal mode, with full sync kept on. `ezeconomy.db-wal` and `ezeconomy.db-shm` appear next to the database while the server runs; include them in live backups. Set `sqlite.journal-mode: DELETE` in `config-sqlite.yml` for the old behaviour.
+
 ### Added
 
 - `/ezeconomy export [file]` and `/ezeconomy import <file> [confirm]` move balances as CSV. An import only adds balances an account does not have yet, and can read EssentialsX, CMI and XConomy data directly (`/ezeconomy import essentials|cmi|xconomy`). Permissions: `ezeconomy.export`, `ezeconomy.import`.
