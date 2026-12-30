@@ -3,6 +3,7 @@ package com.skyblockexp.ezeconomy.manager;
 import com.skyblockexp.ezeconomy.core.EzEconomyPlugin;
 import com.skyblockexp.ezeconomy.storage.DailyRewardStorage;
 import com.skyblockexp.ezeconomy.api.storage.StorageProvider;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.Map;
@@ -45,9 +46,9 @@ public class DailyRewardManager {
             debug("Storage provider unavailable; skipping daily reward.");
             return;
         }
-        double amount = plugin.getConfig().getDouble("daily-reward.amount", 0.0);
-        if (amount <= 0.0) {
-            debug("Daily reward amount is <= 0; skipping reward.");
+        Map<String, Double> rewards = resolveRewards();
+        if (rewards.isEmpty()) {
+            debug("No daily reward with an amount above 0; skipping reward.");
             return;
         }
         // Cooldown check uses System.currentTimeMillis to prevent rapid reconnect rewards.
@@ -62,13 +63,43 @@ public class DailyRewardManager {
             debug("Last reward timestamp is in the future for " + player.getName() + ".");
             return;
         }
-        String currency = resolveCurrency(plugin.getConfig().getString("daily-reward.currency", "default"));
         // If storageProvider.deposit or storage.setLastReward is not thread-safe, synchronize here or in the provider.
-        storageProvider.deposit(player.getUniqueId(), currency, amount);
+        rewards.forEach((currency, amount) -> {
+            storageProvider.deposit(player.getUniqueId(), currency, amount);
+            sendMessage(player, amount, currency);
+            debug("Rewarded " + player.getName() + " " + amount + " " + currency + ".");
+        });
         storage.setLastReward(player.getUniqueId(), now);
-        sendMessage(player, amount, currency);
         playSound(player);
-        debug("Rewarded " + player.getName() + " " + amount + " " + currency + ".");
+    }
+
+    /**
+     * Currency to amount. {@code daily-reward.rewards} lists several currencies; without it the single
+     * {@code daily-reward.amount} and {@code daily-reward.currency} apply.
+     */
+    private Map<String, Double> resolveRewards() {
+        Map<String, Double> rewards = new LinkedHashMap<>();
+        ConfigurationSection list = plugin.getConfig().getConfigurationSection("daily-reward.rewards");
+        if (list == null || list.getKeys(false).isEmpty()) {
+            double amount = plugin.getConfig().getDouble("daily-reward.amount", 0.0);
+            if (amount > 0.0) {
+                rewards.put(resolveCurrency(plugin.getConfig().getString("daily-reward.currency", "default")), amount);
+            }
+            return rewards;
+        }
+        for (String key : list.getKeys(false)) {
+            double amount = list.getDouble(key, 0.0);
+            if (!(amount > 0.0)) continue;
+            String currency = resolveCurrency(key);
+            // Unlike the single setting, an unusable entry is skipped: paying it in the default
+            // currency would add it on top of that currency's own reward.
+            if (!key.equalsIgnoreCase("default") && !currency.equalsIgnoreCase(key)) {
+                plugin.getLogger().warning("daily-reward.rewards." + key + " is not an active currency; skipped.");
+                continue;
+            }
+            rewards.merge(currency, amount, Double::sum);
+        }
+        return rewards;
     }
 
     public void resetReward(UUID uuid) {
@@ -94,7 +125,8 @@ public class DailyRewardManager {
     private String resolveCurrency(String configuredCurrency) {
         String fallback = plugin.getDefaultCurrency();
         if (configuredCurrency == null || configuredCurrency.trim().isEmpty()
-                || configuredCurrency.equalsIgnoreCase("default")) {
+                || configuredCurrency.equalsIgnoreCase("default")
+                || configuredCurrency.trim().equalsIgnoreCase(fallback)) {
             return fallback;
         }
         boolean multiEnabled = plugin.getConfig().getBoolean("multi-currency.enabled", false);

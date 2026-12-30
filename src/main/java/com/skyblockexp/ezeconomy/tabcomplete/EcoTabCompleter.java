@@ -27,7 +27,9 @@ public class EcoTabCompleter implements TabCompleter {
                     .collect(Collectors.toList());
         }
         if (args.length == 2) {
-            return PlayerNameSuggester.suggest(plugin, args[1]);
+            List<String> names = new ArrayList<>(PlayerNameSuggester.suggest(plugin, args[1]));
+            if (args[0].equalsIgnoreCase("give") && "*".startsWith(args[1])) names.add("*");
+            return names;
         }
         if (args[0].equalsIgnoreCase("history") && args.length >= 3) {
             String lower = args[args.length - 1].toLowerCase();
@@ -49,4 +51,4 @@ public class EcoTabCompleter implements TabCompleter {
         }
         return new ArrayList<>();
     }
-}
+}

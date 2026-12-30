@@ -5,6 +5,8 @@ import com.skyblockexp.ezeconomy.command.ezeconomy.CleanupSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.RollbackSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.DatabaseSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.DailyResetSubcommand;
+import com.skyblockexp.ezeconomy.command.ezeconomy.ExportSubcommand;
+import com.skyblockexp.ezeconomy.command.ezeconomy.ImportSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.ReloadMessagesSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.ReloadSubcommand;
 import com.skyblockexp.ezeconomy.command.ezeconomy.SpoolSubcommand;
@@ -44,6 +46,8 @@ public class EzEconomyCommand implements CommandExecutor {
         this.subcommands.put("spool", new SpoolSubcommand(plugin));
         this.subcommands.put("audit", new AuditSubcommand(plugin));
         this.subcommands.put("rollback", new RollbackSubcommand(plugin));
+        this.subcommands.put("export", new ExportSubcommand(plugin));
+        this.subcommands.put("import", new ImportSubcommand(plugin));
     }
 
     @Override

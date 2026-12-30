@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 public class EzEconomyCommandTabCompleter implements TabCompleter {
     private final EzEconomyPlugin plugin;
     private static final List<String> SUBCOMMANDS = Arrays.asList(
-            "cleanup", "dailyreset", "reload", "reloadmessages", "database", "spool", "audit", "rollback"
+            "cleanup", "dailyreset", "reload", "reloadmessages", "database", "spool", "audit", "rollback", "export", "import"
     );
     private static final List<String> DATABASE_SUBS = Arrays.asList(
             "info"
@@ -32,7 +32,20 @@ public class EzEconomyCommandTabCompleter implements TabCompleter {
         if (args.length == 1) {
             return SUBCOMMANDS.stream()
                     .filter(s -> s.startsWith(args[0].toLowerCase()))
+                    // Do not offer the balance files to someone who may not use them.
+                    .filter(s -> !(s.equals("export") || s.equals("import")) || sender.hasPermission("ezeconomy." + s))
                     .collect(Collectors.toList());
+        }
+        if (args[0].equalsIgnoreCase("import") && sender.hasPermission("ezeconomy.import")) {
+            if (args.length == 2) {
+                return Arrays.stream(com.skyblockexp.ezeconomy.service.ExternalEconomySource.values())
+                        .map(com.skyblockexp.ezeconomy.service.ExternalEconomySource::getCommandName)
+                        .filter(s -> s.startsWith(args[1].toLowerCase()))
+                        .collect(Collectors.toList());
+            }
+            if (args.length == 3 && "confirm".startsWith(args[2].toLowerCase())) {
+                return Collections.singletonList("confirm");
+            }
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("database")) {
             return DATABASE_SUBS.stream()
