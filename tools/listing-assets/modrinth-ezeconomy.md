@@ -35,7 +35,9 @@
 | `/bank <create/delete/balance/deposit/withdraw/addmember/removemember/info>` | Manage banks |
 | `/currency [currency]` | View or set your preferred currency |
 | `/eco <give/take/set/history> <player> <amount>` | Admin economy control and any player's history |
+| `/eco give * <amount> [currency]` | Give money to every online player |
 | `/ezeconomy <reload/cleanup/database/audit/rollback>` | Admin tools, audit log and rollback |
+| `/ezeconomy <export/import>` | Move balances as CSV, or import from EssentialsX, CMI or XConomy |
 
 Full command and permission list: [documentation](https://github.com/ez-plugins/EzEconomy/blob/main/README.md)
 

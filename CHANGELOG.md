@@ -7,10 +7,20 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ## [Unreleased]
 
+---
+
+## [3.6.0] - 2026-12-30
+
+Balance export and import, giving money to everyone, daily rewards in several currencies, and faster SQLite writes.
+
+**Before upgrading:** SQLite servers, read the two points under Changed (backups and network drives). MySQL servers, the connection pool has a major version update, so try it on a test server first.
+
 ### Changed
 
 - Bundled libraries updated: HikariCP 4.0.3 to 7.1.0 (MySQL connection pool), Micrometer 1.17.0 to 1.18.1, Lettuce 7.6.0 to 7.9.0 (Redis add-on).
-- SQLite storage now uses WAL journal mode, with full sync kept on. `ezeconomy.db-wal` and `ezeconomy.db-shm` appear next to the database while the server runs; include them in live backups. Set `sqlite.journal-mode: DELETE` in `config-sqlite.yml` for the old behaviour.
+- SQLite storage now uses WAL journal mode, with full sync kept on. No config change is required.
+  - `ezeconomy.db-wal` and `ezeconomy.db-shm` appear next to the database while the server runs. Include them in live backups, or stop the server first.
+  - WAL does not work on network drives. There, set `sqlite.journal-mode: DELETE` in `config-sqlite.yml` before starting. This also restores the old behaviour.
 
 ### Added
 
