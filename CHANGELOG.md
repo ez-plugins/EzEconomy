@@ -7,6 +7,14 @@ Release tags use the `v` prefix (e.g. `v3.0.3`).
 
 ## [Unreleased]
 
+---
+
+## [3.7.0] - 2026-12-31
+
+One-way currency conversion.
+
+**Before upgrading:** only if your `multi-currency.conversion` has a rate of `0`, read the point under Changed.
+
 ### Added
 
 - One-way currency conversion: a `multi-currency.conversion` rate of `0` blocks that direction. `/pay` and `/pay *` then pay a recipient who prefers the blocked currency in the currency that was sent.
