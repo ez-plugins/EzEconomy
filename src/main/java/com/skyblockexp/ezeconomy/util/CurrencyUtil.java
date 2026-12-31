@@ -38,10 +38,32 @@ public final class CurrencyUtil {
     }
 
     /**
+     * Whether the config blocks converting {@code from} into {@code to} with an explicit rate of 0.
+     */
+    public static boolean isConversionBlocked(EzEconomyPlugin plugin, String from, String to) {
+        if (from == null || to == null || from.equalsIgnoreCase(to)) return false;
+        var section = plugin.getConfig().getConfigurationSection("multi-currency.conversion");
+        if (section == null) return false;
+        for (String src : section.getKeys(false)) {
+            var inner = src.equalsIgnoreCase(from) ? section.getConfigurationSection(src) : null;
+            if (inner == null) continue;
+            for (String dst : inner.getKeys(false)) {
+                if (!dst.equalsIgnoreCase(to)) continue;
+                try {
+                    if (new BigDecimal(String.valueOf(inner.get(dst))).signum() == 0) return true;
+                } catch (NumberFormatException ignored) {
+                    // not a number, so not a block
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * BigDecimal-based conversion that returns both the converted target amount and how much
      * of the source currency should be used (to allow leaving integer remainders when both
      * currencies have decimals == 0).
-     * Returns null if no conversion path exists.
+     * Returns null if no conversion path exists or the pair is blocked.
      */
     public static ConversionResult convertBigDecimal(EzEconomyPlugin plugin, BigDecimal amount, String from, String to) {
         if (from == null || to == null) return null;
@@ -50,6 +72,8 @@ public final class CurrencyUtil {
         String t = to.toLowerCase();
         var cfg = plugin.getConfig();
         if (!cfg.isConfigurationSection("multi-currency.conversion")) return null;
+        // A block also stops the pair from being reached through a third currency
+        if (isConversionBlocked(plugin, from, to)) return null;
 
         // Build graph of rates (prefer explicit rates; add reciprocal if reverse missing)
         java.util.Map<String, java.util.Map<String, BigDecimal>> rates = new java.util.HashMap<>();
@@ -78,13 +102,14 @@ public final class CurrencyUtil {
             }
         }
 
-        // add reciprocal edges when reverse not explicitly defined
+        // add reciprocal edges when reverse not explicitly defined (or blocked)
         for (String src : new java.util.ArrayList<>(rates.keySet())) {
             for (var entry : rates.get(src).entrySet()) {
                 String dst = entry.getKey();
                 BigDecimal r = entry.getValue();
                 rates.putIfAbsent(dst, new java.util.HashMap<>());
-                if (!rates.get(dst).containsKey(src) && r.compareTo(BigDecimal.ZERO) != 0) {
+                if (!rates.get(dst).containsKey(src) && r.compareTo(BigDecimal.ZERO) != 0
+                        && !isConversionBlocked(plugin, dst, src)) {
                     rates.get(dst).put(src, BigDecimal.ONE.divide(r, 12, RoundingMode.HALF_UP));
                 }
             }

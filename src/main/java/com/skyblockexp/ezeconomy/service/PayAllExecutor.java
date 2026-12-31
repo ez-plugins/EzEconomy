@@ -97,7 +97,8 @@ public final class PayAllExecutor {
             String creditCurrency = currency;
             double creditAmount = amount.doubleValue();
             String preferred = plugin.getCurrencyPreferenceManager().getPreferredCurrency(recipient);
-            if (preferred != null && !preferred.equalsIgnoreCase(currency)) {
+            if (preferred != null && !preferred.equalsIgnoreCase(currency)
+                    && !CurrencyUtil.isConversionBlocked(plugin, currency, preferred)) {
                 creditCurrency = preferred;
                 creditAmount = CurrencyUtil.convert(plugin, amount.doubleValue(), currency, preferred);
                 if (Double.isNaN(creditAmount)) {

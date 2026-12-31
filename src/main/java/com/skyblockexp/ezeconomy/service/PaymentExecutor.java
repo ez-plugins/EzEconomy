@@ -108,7 +108,9 @@ public class PaymentExecutor {
 
         // Recipient currency preference
         String recipientCurrency = plugin.getCurrencyPreferenceManager().getPreferredCurrency(toOffline.getUniqueId());
-        if (recipientCurrency != null && !recipientCurrency.equalsIgnoreCase(currency)) {
+        // With a blocked conversion the recipient is paid in the currency that was sent
+        if (recipientCurrency != null && !recipientCurrency.equalsIgnoreCase(currency)
+                && !CurrencyUtil.isConversionBlocked(plugin, currency, recipientCurrency)) {
             UUID toUuid = toOffline.getUniqueId();
             UUID first = fromUuid.compareTo(toUuid) <= 0 ? fromUuid : toUuid;
             UUID second = fromUuid.compareTo(toUuid) <= 0 ? toUuid : fromUuid;
