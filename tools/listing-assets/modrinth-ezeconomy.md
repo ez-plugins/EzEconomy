@@ -14,7 +14,7 @@
 ## Why choose EzEconomy as your Minecraft economy plugin?
 
 - **Vault economy provider:** registers automatically, with no extra setup
-- **Multi-currency:** optional per-player currencies with configurable conversion rates
+- **Multi-currency:** optional per-player currencies with configurable conversion rates, one-way if you want (set a rate to `0`)
 - **Player banks:** create, deposit, withdraw and manage members
 - **Thread-safe:** balance changes are applied atomically
 - **Flexible storage:** YML, SQLite, MySQL, MongoDB or your own custom provider
