@@ -110,7 +110,26 @@ Leave `false` in production to keep your console clean.
 
 - `storage` must match one of the supported providers: `yml`, `mysql`, `sqlite`, `mongodb`, or `custom`.
 - When `multi-currency.enabled` is `false`, EzEconomy uses only the `default` currency.
-- Conversion rates are directional. Define both directions if you need round trips.
+- Conversion rates: a rate in one direction also allows the reverse (`1 / rate`), unless the reverse
+  has its own rate.
+
+### One-way conversion
+
+Set a rate to `0` to block that direction. This lets players turn gems into cash, but not cash into gems:
+
+```yaml
+multi-currency:
+  conversion:
+    gem:
+      cash: 100
+    cash:
+      gem: 0
+```
+
+- `/currency convert cash gem <amount>` is refused.
+- `/pay` and `/pay *` of cash to a player who prefers gems pay them in cash, without converting.
+- The block also covers routes through a third currency (cash to tokens to gems). A player can still
+  convert in two commands if both of those steps are allowed, so block those too if needed.
 
 ## YML Storage
 

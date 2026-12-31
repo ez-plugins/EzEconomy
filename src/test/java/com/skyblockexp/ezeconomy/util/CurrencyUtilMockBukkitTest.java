@@ -6,6 +6,9 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CurrencyUtilMockBukkitTest {
 
@@ -38,6 +41,40 @@ public class CurrencyUtilMockBukkitTest {
             // Convert 90 EUR -> USD, reciprocal should produce 100.00 USD
             double converted = CurrencyUtil.convert(plugin, 90.0, "eur", "usd");
             assertEquals(100.00, converted, 0.001);
+        } finally {
+            org.mockbukkit.mockbukkit.MockBukkit.unmock();
+        }
+    }
+
+    @Test
+    public void zeroRateBlocksOnlyThatDirection() {
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.set("multi-currency.conversion.gem.cash", 100);
+        cfg.set("multi-currency.conversion.cash.gem", 0);
+        // a route cash -> token -> gem that must not bypass the block
+        cfg.set("multi-currency.conversion.cash.token", 1);
+        cfg.set("multi-currency.conversion.token.gem", 1);
+
+        EzEconomyPlugin plugin = pluginWithConfig(cfg);
+        try {
+            assertEquals(200.0, CurrencyUtil.convert(plugin, 2.0, "gem", "cash"), 0.001);
+            assertTrue(Double.isNaN(CurrencyUtil.convert(plugin, 200.0, "cash", "gem")));
+        } finally {
+            org.mockbukkit.mockbukkit.MockBukkit.unmock();
+        }
+    }
+
+    @Test
+    public void zeroRateWithoutReverseRateStillBlocks() {
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.set("multi-currency.conversion.gem.cash", 100);
+        cfg.set("multi-currency.conversion.cash.gem", "0.0");
+
+        EzEconomyPlugin plugin = pluginWithConfig(cfg);
+        try {
+            assertTrue(CurrencyUtil.isConversionBlocked(plugin, "CASH", "gem"));
+            assertFalse(CurrencyUtil.isConversionBlocked(plugin, "gem", "cash"));
+            assertNull(CurrencyUtil.convertBigDecimal(plugin, java.math.BigDecimal.TEN, "cash", "gem"));
         } finally {
             org.mockbukkit.mockbukkit.MockBukkit.unmock();
         }

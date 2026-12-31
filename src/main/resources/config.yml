@@ -79,6 +79,8 @@ multi-currency:
       display: "Gem"
       symbol: "♦"
       decimals: 0
+  # A rate in one direction also allows the reverse (1 / rate) unless the reverse is set too.
+  # Set a rate to 0 to block that direction, e.g. "dollar: { gem: 0 }" allows only gem -> dollar.
   conversion:
     dollar:
       euro: 0.95
